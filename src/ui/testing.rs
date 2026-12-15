@@ -69,6 +69,7 @@ pub fn start(w: &Window) {
     }
     let w = w.clone();
     shots(&w);
+    frame_count(&w);
     glib::spawn_future_local(async move {
         if let Some(n) = crate::hook!("AUTHCTRL_TEST_SEED").ok().and_then(|v| v.parse::<usize>().ok())
             && !vault::exists() && vault::create(Zeroizing::new(password())).await.is_ok() {
@@ -289,6 +290,26 @@ fn save(win: &gtk::Widget, path: &str) {
     let _ = tex.save_to_png(path);
     r.unrealize();
     eprintln!("TEST shot {path} ({w}x{h})");
+}
+
+/// AUTHCTRL_TEST_FRAMECOUNT=<s>: how many frames the window drew in [s] seconds (idle checks).
+fn frame_count(w: &Window) {
+    let Some(secs) = crate::hook!("AUTHCTRL_TEST_FRAMECOUNT").ok().and_then(|v| v.parse::<u32>().ok()) else { return };
+    let w = w.clone();
+    glib::timeout_add_seconds_local_once(8, move || {
+        let Some(clock) = w.widget().frame_clock() else { return };
+        let n = Rc::new(std::cell::Cell::new(0u32));
+        let n2 = n.clone();
+        let h = clock.connect_after_paint(move |_| n2.set(n2.get() + 1));
+        let c2 = clock.clone();
+        let h = std::cell::RefCell::new(Some(h));
+        glib::timeout_add_seconds_local_once(secs, move || {
+            if let Some(h) = h.borrow_mut().take() {
+                c2.disconnect(h);
+            }
+            eprintln!("TEST framecount: {} frames in {secs} s", n.get());
+        });
+    });
 }
 
 fn soak(w: &Window) {

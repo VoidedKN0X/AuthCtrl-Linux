@@ -530,7 +530,8 @@ impl Codes {
         if !e.issuer.trim().is_empty() && !e.name.trim().is_empty() {
             mid.append(&gtk::Label::builder().label(&e.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build());
         }
-        let code = gtk::Label::builder().xalign(0.0).css_classes(["code-readout"]).build();
+        // A long code at a large text size wraps at its middle space instead of widening the screen.
+        let code = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::Word).css_classes(["code-readout"]).build();
         mid.append(&code);
         let next = gtk::Label::builder().xalign(0.0).css_classes(["code-next"]).visible(false).build();
         mid.append(&next);
