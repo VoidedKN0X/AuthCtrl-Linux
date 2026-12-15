@@ -114,18 +114,9 @@ mod qr_imp {
     impl ObjectImpl for Qr {}
 
     impl WidgetImpl for Qr {
-        fn request_mode(&self) -> gtk::SizeRequestMode {
-            gtk::SizeRequestMode::HeightForWidth
-        }
-
-        fn measure(&self, o: gtk::Orientation, for_size: i32) -> (i32, i32, i32, i32) {
-            match o {
-                gtk::Orientation::Horizontal => (160, 320, -1, -1),
-                _ => {
-                    let w = if for_size > 0 { for_size } else { 320 };
-                    (w.min(360), w.min(360), -1, -1)
-                }
-            }
+        fn measure(&self, _o: gtk::Orientation, _for: i32) -> (i32, i32, i32, i32) {
+            // A square as big as fits (up to the clamp's 360), never less than 160.
+            (160, 320, -1, -1)
         }
 
         fn snapshot(&self, s: &gtk::Snapshot) {

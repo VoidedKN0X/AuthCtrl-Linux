@@ -86,6 +86,13 @@ thread_local! {
     static SHOWING: RefCell<Option<(gtk::Widget, glib::SourceId)>> = const { RefCell::new(None) };
 }
 
+/// Forgets an egg that's playing (the window closed).
+pub fn stop_all() {
+    if let Some((_, id)) = SHOWING.with(|s| s.borrow_mut().take()) {
+        id.remove();
+    }
+}
+
 /// Takes an egg off the screen (locking, or a new one).
 pub fn stop(w: &Window) {
     if let Some((widget, id)) = SHOWING.with(|s| s.borrow_mut().take()) {

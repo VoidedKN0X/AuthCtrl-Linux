@@ -109,6 +109,8 @@ dropdown.card > button label { font-weight: 400; }
 .message-tile { min-width: 72px; min-height: 72px; border-radius: 24px; background: var(--card-bg-color); border: 1px solid var(--ctrl-divider); }
 .pill-button { background: var(--ctrl-strong); color: var(--ctrl-on-strong); min-height: 40px; font-weight: 600; border-radius: 999px; padding: 0 16px; }
 .small-square { min-width: 40px; min-height: 40px; }
+/* CtrlSquareButton and the profile picture: the control outline in the highest tone. */
+.square-button, .profile-button, .outline-button { border-color: var(--ctrl-highest); }
 .square-button { border-radius: 14px; }
 .profile-badge { min-width: 10px; min-height: 10px; border-radius: 4px; background: var(--accent-bg-color); border: 2px solid var(--window-bg-color); margin: 0 -3px -3px 0; }
 .profile-button { border-radius: 14px; }
@@ -165,3 +167,5 @@ dropdown.card > button label { font-weight: 400; }
 /* Easter eggs: the bubble in the tab tone. */
 .egg-bubble { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); border-radius: 999px; padding: 12px 20px; font-size: 12pt; font-weight: 600; transition: opacity 500ms; }
 .egg-bubble.fading { opacity: 0; }
+.ctrl-label.accent-text { color: var(--accent-color); }
+.ctrl-label.warning { color: var(--ctrl-warning); }

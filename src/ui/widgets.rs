@@ -238,11 +238,6 @@ pub fn primary(text: &str) -> gtk::Button {
     gtk::Button::builder().child(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build()).css_classes(["accent-button"]).build()
 }
 
-/// The outlined button (CtrlSecondaryButton).
-pub fn secondary(text: &str) -> gtk::Button {
-    gtk::Button::builder().child(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build()).css_classes(["outline-button"]).build()
-}
-
 /// A full-width button with an icon and a label: [accent] for the main action, else outlined.
 pub fn wide_button(icon_name: &str, text: &str, accent: bool, on: impl Fn() + 'static) -> gtk::Button {
     let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).can_shrink(true).build();
@@ -325,7 +320,7 @@ pub fn ask_text(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, conf
 
 /// A password field with a show/hide button (PasswordField): never remembered or suggested.
 pub fn password_entry(placeholder: &str) -> gtk::PasswordEntry {
-    let e = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).activates_default(true).css_classes(["card"]).build();
+    let e = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).css_classes(["card"]).build();
     e.update_property(&[gtk::accessible::Property::Label(placeholder)]);
     e
 }

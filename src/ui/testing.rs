@@ -151,6 +151,11 @@ pub fn open_named(w: &Window, step: &str) {
                 Err(e) => eprintln!("TEST import: {e}"),
             }
         }
+        "decode" => {
+            let bytes = std::fs::read(arg).unwrap_or_default();
+            let r = gtk::gdk::Texture::from_bytes(&glib::Bytes::from(&bytes));
+            eprintln!("TEST decode {arg}: {} bytes, {:?}", bytes.len(), r.map(|t| (t.width(), t.height())));
+        }
         "picture" => {
             let text = crate::ui::images::qr_from_file(arg.into());
             eprintln!("TEST picture: {}", if text.is_some() { "QR code found" } else { "none" });
@@ -186,6 +191,10 @@ pub fn open_named(w: &Window, step: &str) {
             o.set("settings", s);
             let r = crate::data::prefs::import(&authcore::json::write(&authcore::json::J::Obj(o), 0));
             eprintln!("TEST prefs: {}", r.is_ok());
+            if let Ok(p) = r {
+                crate::theme::apply(&p.theme);
+                crate::theme::set_options(p.system_accent, p.reduce_transparency);
+            }
         }
         "scan" => crate::ui::scan::open(w),
         "back" => w.pop(),
@@ -200,6 +209,15 @@ pub fn open_named(w: &Window, step: &str) {
             }
         }
         "button" => click_labelled(w.widget().upcast_ref(), arg),
+        "iconpack" => {
+            let path = std::path::PathBuf::from(arg);
+            glib::spawn_future_local(async move {
+                let r = crate::data::iconstore::install(path).await;
+                eprintln!("TEST iconpack: {:?}", r.map(|p| (p.name.clone(), p.icons.len())));
+            });
+        }
+        "dialogpw" => type_text_into_dialog(w, arg),
+        "wait" => {}
         _ => eprintln!("TEST unknown step {step}"),
     }
 }
@@ -321,6 +339,11 @@ fn soak(w: &Window) {
 
 /// Types the test password into the open dialog and confirms it.
 pub fn type_into_dialog(w: &Window) {
+    type_text_into_dialog(w, &password());
+}
+
+/// Types [text] into the open dialog's password field and confirms it.
+pub fn type_text_into_dialog(w: &Window, text: &str) {
     let Some(d) = w.widget().visible_dialog().and_downcast::<adw::AlertDialog>() else { return };
     fn find(w: &gtk::Widget) -> Option<gtk::PasswordEntry> {
         if let Some(e) = w.downcast_ref::<gtk::PasswordEntry>() {
@@ -336,7 +359,7 @@ pub fn type_into_dialog(w: &Window) {
         None
     }
     if let Some(e) = d.extra_child().and_then(|c| find(&c)) {
-        e.set_text(&password());
+        e.set_text(text);
         e.emit_by_name::<()>("activate", &[]);
     }
 }

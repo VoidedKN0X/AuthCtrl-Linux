@@ -681,6 +681,27 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
         let en = enable.clone();
         e.connect_changed(move |_| en());
     }
+    // Enter: on to the next field, then save.
+    {
+        let n2 = new.downgrade();
+        cur.connect_activate(move |_| {
+            if let Some(n) = n2.upgrade() {
+                n.grab_focus();
+            }
+        });
+        let r2 = rep.downgrade();
+        new.connect_activate(move |_| {
+            if let Some(r) = r2.upgrade() {
+                r.grab_focus();
+            }
+        });
+        let d2 = d.downgrade();
+        rep.connect_activate(move |_| {
+            if let Some(d) = d2.upgrade() {
+                d.emit_by_name::<()>("response", &[&"ok"]);
+            }
+        });
+    }
     let busy = Rc::new(Cell::new(false));
     d.connect_response(None, move |d, r| {
         if r != "ok" || busy.get() {

@@ -92,8 +92,12 @@ impl Window {
         let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
         this.0.win.connect_is_active_notify(|w| crate::ui::lock::activity_changed(w.is_active()));
         this.0.win.connect_close_request(|_| {
-            // Closing locks: the key leaves memory with the app.
+            // Closing locks: the key leaves memory. The app may stay a little longer only to keep a
+            // copied code pasteable (clip.rs); opening it again makes a new window.
             vault::close();
+            crate::data::backups::on_locked();
+            crate::ui::egg::stop_all();
+            CURRENT.with(|c| c.replace(None));
             glib::Propagation::Proceed
         });
         CURRENT.with(|c| c.replace(Some(this.clone())));
@@ -106,6 +110,7 @@ impl Window {
     pub fn widget(&self) -> &adw::ApplicationWindow {
         &self.0.win
     }
+    #[cfg_attr(not(feature = "testhooks"), allow(dead_code))]
     pub fn nav(&self) -> &adw::NavigationView {
         &self.0.nav
     }
@@ -155,6 +160,13 @@ impl Window {
         for w in old {
             crate::ui::release::removed(&w);
         }
+        // Nothing takes the focus (a focused field pops up the on-screen keyboard).
+        let win = self.0.win.downgrade();
+        glib::idle_add_local_once(move || {
+            if let Some(w) = win.upgrade() {
+                gtk::prelude::GtkWindowExt::set_focus(&w, gtk::Widget::NONE);
+            }
+        });
     }
 
     /// The first screen: the set-up before the first vault exists, otherwise the lock screen.

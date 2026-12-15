@@ -231,3 +231,18 @@ mod tests {
         assert_eq!((168, 101), (s.width(), s.height()));
     }
 }
+
+#[cfg(test)]
+mod fixture_tests {
+    /// QR_FIXTURES=<dir> (made-up codes made with qrencode): every qr-*.png there is read.
+    #[test]
+    fn fixtures() {
+        let Ok(dir) = std::env::var("QR_FIXTURES") else { return };
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("qr-") {
+                eprintln!("{n}: {:?}", super::qr_from_file(e.path()).map(|t| t.len()));
+            }
+        }
+    }
+}

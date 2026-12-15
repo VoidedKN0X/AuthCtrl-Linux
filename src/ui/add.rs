@@ -205,6 +205,14 @@ pub fn ask_file_password(w: &Window, format: ImportFormat, decrypt: importers::D
             }
         });
     }
+    {
+        let d2 = d.downgrade();
+        pw.connect_activate(move |_| {
+            if let Some(d) = d2.upgrade() {
+                d.emit_by_name::<()>("response", &[&"ok"]);
+            }
+        });
+    }
     let busy = Rc::new(std::cell::Cell::new(false));
     let w2 = w.clone();
     d.connect_response(None, move |d, r| {

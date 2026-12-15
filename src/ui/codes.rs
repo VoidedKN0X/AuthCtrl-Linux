@@ -121,6 +121,15 @@ struct Codes {
     auto_time_off: Cell<bool>,
     drag: RefCell<Option<Drag>>,
     pending_tap: RefCell<Option<glib::SourceId>>,
+    /// The settings the rows are built with (others only need a refresh).
+    shape: RefCell<(SortOrder, bool, bool)>,
+}
+
+/// The settings that change how the list is built: the order and the pictures (the rest is drawn
+/// on each refresh).
+fn list_settings() -> (SortOrder, bool, bool) {
+    let p = prefs::get();
+    (p.sort_order, p.show_icons, p.highlight_on_tap || p.pause_focused)
 }
 
 struct Drag {
@@ -196,6 +205,7 @@ pub fn view(w: &Window) -> gtk::Widget {
         auto_time_off: Cell::new(false),
         drag: RefCell::new(None),
         pending_tap: RefCell::new(None),
+        shape: RefCell::new(list_settings()),
     });
 
     // The empty state (MessageView), held down for a while: the gold easter egg.
@@ -280,8 +290,23 @@ pub fn view(w: &Window) -> gtk::Widget {
         window::subscribe(&root, move |ch| {
             let Some(c) = wc.upgrade() else { return };
             match ch {
-                Changed::Vault | Changed::Usage => c.rebuild(),
-                Changed::Prefs => c.rebuild(),
+                Changed::Vault => c.rebuild(),
+                // Usage counts only change the usage orders.
+                Changed::Usage => {
+                    if matches!(prefs::get().sort_order, SortOrder::Usage | SortOrder::LastUsed) {
+                        c.rebuild();
+                    }
+                }
+                Changed::Prefs => {
+                    let now = list_settings();
+                    if *c.shape.borrow() != now {
+                        c.shape.replace(now);
+                        c.rebuild();
+                    } else {
+                        c.rebuild_banners(&vault::content());
+                        c.refresh_all();
+                    }
+                }
                 Changed::IconPacks => {}
             }
         });

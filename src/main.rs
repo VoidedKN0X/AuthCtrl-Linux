@@ -92,7 +92,12 @@ fn startup(app: &adw::Application) {
     ui::testing::start(&win);
 }
 
-fn activate(_app: &adw::Application) {
+fn activate(app: &adw::Application) {
+    // The window was closed while the app stayed (a copied code waiting to be cleared): a new one.
+    if ui::window::Window::current().is_none() {
+        let w = ui::window::Window::new(app);
+        w.start();
+    }
     let Some(w) = ui::window::Window::current() else { return };
     w.present();
     if let Some("scan") = START.with(|s| s.borrow_mut().take()) {
