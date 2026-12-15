@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/com/vknxworks/AuthCtrl">
+    <file alias="style.css">style.css</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-backup-symbolic.svg">icons/scalable/actions/authctrl-backup-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-bug-symbolic.svg">icons/scalable/actions/authctrl-bug-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-code-symbolic.svg">icons/scalable/actions/authctrl-code-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-gavel-symbolic.svg">icons/scalable/actions/authctrl-gavel-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-heart-symbolic.svg">icons/scalable/actions/authctrl-heart-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-history-symbolic.svg">icons/scalable/actions/authctrl-history-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-key-symbolic.svg">icons/scalable/actions/authctrl-key-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-label-symbolic.svg">icons/scalable/actions/authctrl-label-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-lock-open-symbolic.svg">icons/scalable/actions/authctrl-lock-open-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-password-symbolic.svg">icons/scalable/actions/authctrl-password-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-qr-symbolic.svg">icons/scalable/actions/authctrl-qr-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-shield-symbolic.svg">icons/scalable/actions/authctrl-shield-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-timer-symbolic.svg">icons/scalable/actions/authctrl-timer-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-tune-symbolic.svg">icons/scalable/actions/authctrl-tune-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/actions/authctrl-vibration-symbolic.svg">icons/scalable/actions/authctrl-vibration-symbolic.svg</file>
+  </gresource>
+</gresources>

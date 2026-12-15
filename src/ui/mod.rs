@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The shared blurbar.rs is identical in every Ctrl app; not every app uses all of it.
+#[allow(dead_code)]
+pub mod blurbar;
+pub mod release;
+#[cfg(feature = "testhooks")]
+pub mod soak;
+#[cfg(feature = "testhooks")]
+pub mod frametest;
+#[cfg(feature = "testhooks")]
+pub mod testing;
+pub mod add;
+pub mod clip;
+pub mod codes;
+pub mod edit;
+pub mod egg;
+pub mod groups;
+pub mod home;
+pub mod iconpacks;
+pub mod iconpicker;
+pub mod images;
+pub mod import;
+pub mod lock;
+pub mod ring;
+pub mod scan;
+pub mod settings;
+pub mod transfer;
+pub mod vault_tab;
+pub mod widgets;
+pub mod window;
+pub mod you;

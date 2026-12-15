@@ -1,0 +1,70 @@
+[package]
+name = "authctrl"
+version = "1.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "AuthCtrl for Linux phones: an offline two-factor authenticator with an encrypted, Aegis-compatible vault (GTK4/libadwaita)"
+
+[lib]
+name = "authcore"
+path = "src/core/mod.rs"
+
+[[bin]]
+name = "authctrl"
+path = "src/main.rs"
+
+[features]
+# Test and debug hooks (screens, synthetic data, measuring): never in release builds.
+testhooks = []
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.11", features = ["v4_22"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+# The vault (Aegis format): AES-256-GCM, scrypt; the importers: PBKDF2, AES-CBC, SHA-1/256/512, MD5 (mOTP).
+# Argon2id and BLAKE2b (Proton, Stratum) are written out in src/core/argon2.rs, as the Android app does.
+aes = "0.9"
+aes-gcm = "0.11"
+cbc = { version = "0.2", features = ["alloc"] }
+hmac = "0.13"
+sha1 = "0.11"
+sha2 = "0.11"
+md-5 = "0.11"
+pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
+scrypt = { version = "0.12", default-features = false }
+getrandom = "0.4"
+zeroize = "1"
+# QR codes: read with a pure-Rust decoder, drawn with Project Nayuki's generator (as on Android).
+rqrr = "0.11"
+qrcodegen = "1.8"
+# Icon packs are ZIP files.
+miniz_oxide = "0.8"
+# The keyring (fingerprint unlock's key), as in every Ctrl app.
+oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
+tokio = { version = "1", default-features = false, features = ["rt", "time"] }
+async-channel = "2"
+
+[build-dependencies]
+glib-build-tools = "0.22"
+cc = "1"
+
+[profile.release]
+# Small without losing anything: optimise for size, whole-program LTO, no unwinding tables.
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Quicker builds for trying things on the phone.
+[profile.phonetest]
+inherits = "release"
+lto = false
+codegen-units = 16
+opt-level = 1
+strip = true
+
+# The key derivations (scrypt, Argon2id) are slow unoptimised; tests run them with real parameters.
+[profile.test]
+opt-level = 2
+[profile.dev.package."*"]
+opt-level = 2

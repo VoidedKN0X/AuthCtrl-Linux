@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The window (MainActivity.kt, AppContainer.kt): navigation, toasts, the lock gate (nothing of the
+//! app is shown while the vault is locked), links other apps hand over, and a small change bus so
+//! screens refresh themselves.
+
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+
+use adw::prelude::*;
+use gtk::glib;
+
+use authcore::importers::ImportResult;
+use authcore::otp::Entry;
+
+use crate::data::vault;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Changed {
+    /// The decrypted vault changed (an edit, unlock, lock).
+    Vault,
+    Prefs,
+    Usage,
+    IconPacks,
+}
+
+type Listener = dyn Fn(Changed);
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+    /// Weak: each screen keeps its own listener (release::tie), so a closed screen goes with it.
+    static LISTENERS: RefCell<Vec<Weak<Listener>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Calls [f] on every change while [owner] (its screen) lives.
+pub fn subscribe(owner: &impl IsA<gtk::Widget>, f: impl Fn(Changed) + 'static) {
+    let f: Rc<Listener> = Rc::new(f);
+    let weak = crate::ui::release::tie(owner, f);
+    LISTENERS.with(|l| l.borrow_mut().push(weak));
+}
+
+/// Tells every screen that [c] changed.
+pub fn changed(c: Changed) {
+    // From a copy: a listener may subscribe another, or close its screen.
+    let list: Vec<Rc<Listener>> = LISTENERS.with(|l| {
+        let mut l = l.borrow_mut();
+        l.retain(|w| w.strong_count() > 0);
+        l.iter().filter_map(Weak::upgrade).collect()
+    });
+    for f in list {
+        f(c);
+    }
+}
+
+/// A short message at the bottom of the window.
+pub fn toast(text: &str) {
+    if let Some(w) = Window::current() {
+        w.toast(text);
+    }
+}
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    /// Over everything: the easter eggs.
+    top: gtk::Overlay,
+    /// otpauth:// links handed over, shown once the vault is unlocked.
+    links: RefCell<Vec<String>>,
+    /// Entries a scan, link or file brought in, waiting on the preview screen. Cleared on locking.
+    pending_import: RefCell<Option<Rc<ImportResult>>>,
+    /// One scanned entry being checked on the edit screen before it's saved. Cleared on locking.
+    draft: RefCell<Option<Entry>>,
+    /// Goes up every time the app locks.
+    lock_count: Cell<u32>,
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Window {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let top = gtk::Overlay::new();
+        top.set_child(Some(&toasts));
+        let win = adw::ApplicationWindow::builder().application(app).title("AuthCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&top).build();
+        if crate::test_mode() {
+            win.add_css_class("devel");
+        }
+        crate::ui::release::watch(&win, &nav);
+        let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
+        this.0.win.connect_is_active_notify(|w| crate::ui::lock::activity_changed(w.is_active()));
+        this.0.win.connect_close_request(|_| {
+            // Closing locks: the key leaves memory with the app.
+            vault::close();
+            glib::Propagation::Proceed
+        });
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    pub fn top(&self) -> &gtk::Overlay {
+        &self.0.top
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn lock_count(&self) -> u32 {
+        self.0.lock_count.get()
+    }
+
+    pub fn toast(&self, text: &str) {
+        // A long text wraps (a toast wider than the phone would stick out of the window).
+        let toast = adw::Toast::new("");
+        let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(34).justify(gtk::Justification::Center).build();
+        toast.set_custom_title(Some(&label));
+        toast.set_timeout(3);
+        self.0.toasts.add_toast(toast);
+    }
+
+    pub fn set_draft(&self, e: Option<Entry>) {
+        self.0.draft.replace(e);
+    }
+    pub fn take_draft(&self) -> Option<Entry> {
+        self.0.draft.borrow().clone()
+    }
+    pub fn set_pending_import(&self, r: Option<ImportResult>) {
+        self.0.pending_import.replace(r.map(Rc::new));
+    }
+    pub fn pending_import(&self) -> Option<Rc<ImportResult>> {
+        self.0.pending_import.borrow().clone()
+    }
+
+    /// Shows [pages] instead of everything open now; what was open is freed (release.rs; a
+    /// replace doesn't pop, so the pages are handed over here).
+    pub fn replace(&self, pages: &[adw::NavigationPage]) {
+        let old: Vec<gtk::Widget> = (0..self.0.nav.navigation_stack().n_items()).filter_map(|i| self.0.nav.navigation_stack().item(i).and_downcast::<gtk::Widget>()).collect();
+        self.0.nav.replace(pages);
+        for w in old {
+            crate::ui::release::removed(&w);
+        }
+    }
+
+    /// The first screen: the set-up before the first vault exists, otherwise the lock screen.
+    pub fn start(&self) {
+        if !vault::exists() {
+            self.replace(&[crate::ui::lock::setup_page(self)]);
+        } else if vault::is_open() {
+            self.show_home();
+        } else {
+            self.replace(&[crate::ui::lock::lock_page(self)]);
+        }
+    }
+
+    /// The vault is open: the tabs, then whatever waited for the unlock.
+    pub fn show_home(&self) {
+        self.replace(&[crate::ui::home::page(self)]);
+        self.run_links();
+    }
+
+    /// A link to show once unlocked (now if unlocked).
+    pub fn open_link(&self, link: String) {
+        self.0.links.borrow_mut().push(link);
+        if vault::is_open() {
+            self.run_links();
+        }
+    }
+
+    fn run_links(&self) {
+        let list = self.0.links.take();
+        for l in list {
+            if l == "authctrl:scan" {
+                crate::ui::scan::open(self);
+            } else {
+                crate::ui::add::open_found(self, &l);
+            }
+        }
+    }
+
+    /// Locks: the key and the decrypted entries leave memory, the lock screen covers everything.
+    pub fn lock(&self) {
+        if !vault::is_open() {
+            return;
+        }
+        vault::close();
+        crate::data::backups::on_locked();
+        self.0.pending_import.replace(None);
+        self.0.draft.replace(None);
+        crate::ui::images::clear();
+        self.0.lock_count.set(self.0.lock_count.get() + 1);
+        let mut dialog = self.0.win.visible_dialog();
+        while let Some(d) = dialog {
+            d.force_close();
+            dialog = self.0.win.visible_dialog();
+        }
+        crate::ui::egg::stop(self);
+        self.replace(&[crate::ui::lock::lock_page(self)]);
+    }
+
+    /// "Forgot password?": back to the set-up screen.
+    pub fn show_setup(&self) {
+        self.replace(&[crate::ui::lock::setup_page(self)]);
+    }
+
+    /// Back to the tabs, showing [name] ("codes" or "vault").
+    pub fn select_tab(&self, name: &str) {
+        if let Some(h) = self.0.nav.find_page("home") {
+            self.0.nav.pop_to_page(&h);
+        }
+        crate::ui::home::select_tab(name);
+    }
+}

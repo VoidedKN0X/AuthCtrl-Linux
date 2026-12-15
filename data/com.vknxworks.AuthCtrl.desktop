@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=AuthCtrl
+GenericName=Authenticator
+GenericName[nl]=Authenticator
+GenericName[fr]=Authentificateur
+GenericName[de]=Authentifikator
+Comment=Two-factor sign-in codes in an encrypted vault, fully offline
+Comment[nl]=Codes voor tweestapsaanmelding in een versleutelde kluis, volledig offline
+Comment[fr]=Codes de connexion à deux facteurs dans un coffre chiffré, entièrement hors ligne
+Comment[de]=Codes für die Zwei-Faktor-Anmeldung in einem verschlüsselten Tresor, komplett offline
+Exec=authctrl %u
+Icon=com.vknxworks.AuthCtrl
+Terminal=false
+Categories=Utility;Security;GTK;
+Keywords=2FA;TOTP;HOTP;OTP;authenticator;two-factor;Aegis;Steam;security;code;
+MimeType=x-scheme-handler/otpauth;x-scheme-handler/otpauth-migration;x-scheme-handler/motp;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=scan;
+
+[Desktop Action scan]
+Name=Scan a QR code
+Name[nl]=Een QR-code scannen
+Name[fr]=Scanner un code QR
+Name[de]=QR-Code scannen
+Exec=authctrl --scan
