@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vknxworks.AuthCtrl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>AuthCtrl</name>
+  <summary>Two-factor sign-in codes in an encrypted vault, fully offline</summary>
+  <summary xml:lang="nl">Codes voor tweestapsaanmelding in een versleutelde kluis, volledig offline</summary>
+  <summary xml:lang="fr">Codes de connexion à deux facteurs dans un coffre chiffré, entièrement hors ligne</summary>
+  <summary xml:lang="de">Codes für die Zwei-Faktor-Anmeldung in einem verschlüsselten Tresor, komplett offline</summary>
+  <developer id="com.vknxworks">
+    <name>VKNXWorks</name>
+  </developer>
+  <description>
+    <p>AuthCtrl is an offline two-factor authenticator: it makes the codes websites ask for when you sign in with two-factor authentication (2FA). Scan the QR code a site shows, and AuthCtrl keeps the account in a vault encrypted with your password, with optional fingerprint unlock.</p>
+    <p>It never goes online, backs up to a folder you choose, and reads and writes the same vault format as Aegis, so you can move between AuthCtrl, Aegis and back. AuthCtrl is an independent app, not affiliated with or endorsed by Aegis Authenticator or Beem Development.</p>
+    <ul>
+      <li>TOTP, HOTP, Steam Guard, Yandex Key and mOTP codes</li>
+      <li>A code list with search, groups and favourites</li>
+      <li>Add accounts by scanning a QR code, from a picture, by typing the secret or from an otpauth:// link</li>
+      <li>Import from Aegis, 2FAS, andOTP, FreeOTP and others</li>
+      <li>A vault encrypted with AES-256-GCM, unlocked with your password or fingerprint</li>
+      <li>Automatic encrypted backups, and export as an encrypted file or QR codes</li>
+      <li>Copied codes are hidden from clipboard histories and cleared after 30 seconds</li>
+      <li>In English, Dutch, French and German</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.vknxworks.AuthCtrl.desktop</launchable>
+  <url type="homepage">https://github.com/VoidedKN0X/AuthCtrl-Linux</url>
+  <url type="bugtracker">https://github.com/VoidedKN0X/AuthCtrl-Linux/issues</url>
+  <url type="vcs-browser">https://github.com/VoidedKN0X/AuthCtrl-Linux</url>
+  <categories>
+    <category>Utility</category>
+    <category>Security</category>
+  </categories>
+  <provides>
+    <binary>authctrl</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <internet>offline-only</internet>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-12-15">
+      <description>
+        <p>First release.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
+</component>
