@@ -85,7 +85,7 @@ pub fn start(w: &Window) {
             }
         }
         if let Ok(steps) = crate::hook!("AUTHCTRL_PAGE") {
-            run_steps(&w, steps.split(';').map(str::to_string).collect());
+            run_steps(&w, steps.split([';', '|']).map(str::to_string).collect());
         }
         soak(&w);
     });
@@ -170,6 +170,8 @@ pub fn open_named(w: &Window, step: &str) {
         "lock" => w.lock(),
         "menu" => crate::ui::codes::test_menu(arg.parse().unwrap_or(0)),
         "tap" => crate::ui::codes::test_tap(arg.parse().unwrap_or(0)),
+        "cliptest" => clip_test(w),
+        "minimise" => minimise_test(w),
         "reorder" => crate::ui::codes::test_reorder(arg != "off"),
         "search" => click_labelled(w.widget().upcast_ref(), crate::i18n::t("Search")),
         "sort" => click_labelled(w.widget().upcast_ref(), crate::i18n::t("Sort")),
@@ -278,18 +280,75 @@ fn shots(w: &Window) {
 
 fn save(win: &gtk::Widget, path: &str) {
     let (w, h) = (win.width(), win.height());
+    // At the screen's scale, with the window's own renderer (the GPU one: blur included) when it has one.
+    let k = win.scale_factor().max(1) as f32;
     let p = gtk::WidgetPaintable::new(Some(win));
     let s = gtk::Snapshot::new();
+    s.scale(k, k);
     p.snapshot(&s, w as f64, h as f64);
     let Some(node) = s.to_node() else { return };
-    let r = gtk::gsk::CairoRenderer::new();
-    if r.realize(None).is_err() {
-        return;
-    }
-    let tex = r.render_texture(&node, Some(&gtk::graphene::Rect::new(0.0, 0.0, w as f32, h as f32)));
+    let rect = gtk::graphene::Rect::new(0.0, 0.0, w as f32 * k, h as f32 * k);
+    let tex = match win.native().and_then(|n| n.renderer()) {
+        Some(r) => r.render_texture(&node, Some(&rect)),
+        None => {
+            let r = gtk::gsk::CairoRenderer::new();
+            if r.realize(None).is_err() {
+                return;
+            }
+            let t = r.render_texture(&node, Some(&rect));
+            r.unrealize();
+            t
+        }
+    };
     let _ = tex.save_to_png(path);
-    r.unrealize();
-    eprintln!("TEST shot {path} ({w}x{h})");
+    eprintln!("TEST shot {path} ({w}x{h} x{k})");
+}
+
+/// Copies the first account's code the way a tap does, checks what the clipboard offers, waits for
+/// the timed clear (the shortest setting, 15 s) and checks it cleared only our code; then puts back
+/// the text that was on the clipboard before (if any).
+fn clip_test(w: &Window) {
+    let Some(display) = gtk::gdk::Display::default() else { return };
+    let cb = display.clipboard();
+    let w = w.clone();
+    glib::spawn_future_local(async move {
+        let before = cb.read_text_future().await.ok().flatten().map(|s| s.to_string());
+        eprintln!("TEST clip: before: {}", if before.is_some() { "some text (kept aside)" } else { "no text" });
+        crate::data::prefs::update(|p| p.clipboard_clear = crate::data::prefs::ClipboardClear::Seconds15);
+        crate::ui::codes::test_tap(0);
+        glib::timeout_future(std::time::Duration::from_millis(500)).await;
+        let formats = cb.formats();
+        eprintln!("TEST clip: mime types: {:?}, local: {}", formats.mime_types().iter().map(|m| m.to_string()).collect::<Vec<_>>(), cb.is_local());
+        let got = cb.read_text_future().await.ok().flatten().map(|s| s.to_string());
+        eprintln!("TEST clip: copied code is {} digits", got.as_deref().map(|s| s.chars().filter(char::is_ascii_digit).count()).unwrap_or(0));
+        glib::timeout_future(std::time::Duration::from_millis(15_500)).await;
+        let after = cb.read_text_future().await.ok().flatten().map(|s| s.to_string());
+        eprintln!("TEST clip: after 15 s: {}", match &after { None => "cleared".to_string(), Some(t) if Some(t) == got.as_ref() => "STILL THE CODE".to_string(), Some(_) => "other text".to_string() });
+        if let Some(b) = before {
+            cb.set_text(&b);
+            eprintln!("TEST clip: earlier text put back");
+        }
+        let _ = w;
+    });
+}
+
+/// "Leave after copying": copies with the setting on and reports whether the window went away.
+fn minimise_test(w: &Window) {
+    crate::data::prefs::update(|p| p.minimize_on_copy = true);
+    crate::ui::codes::test_tap(0);
+    let w = w.clone();
+    glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
+        let surf = w.widget().surface().and_downcast::<gtk::gdk::Toplevel>();
+        eprintln!("TEST minimise: state {:?}, visible {}, suspended {}, active {}", surf.map(|t| t.state()), w.widget().is_visible(), w.widget().is_suspended(), w.widget().is_active());
+        crate::data::prefs::update(|p| p.minimize_on_copy = false);
+        // And back, as the launcher would.
+        let w2 = w.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(2000), move || {
+            w2.present();
+            let w3 = w2.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(1000), move || eprintln!("TEST minimise: back: visible {}, active {}, unlocked {}", w3.widget().is_visible(), w3.widget().is_active(), crate::data::vault::is_open()));
+        });
+    });
 }
 
 /// AUTHCTRL_TEST_FRAMECOUNT=<s>: how many frames the window drew in [s] seconds (idle checks).

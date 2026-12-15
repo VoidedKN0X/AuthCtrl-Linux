@@ -346,7 +346,9 @@ pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, child: &impl IsA<gtk::
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(640).child(child).build();
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
-    d.present(Some(parent));
+    // Shown once the caller has filled it in: a bottom sheet takes its height when it opens.
+    let (d2, parent) = (d.clone(), parent.as_ref().clone());
+    glib::idle_add_local_once(move || d2.present(Some(&parent)));
     d
 }
 

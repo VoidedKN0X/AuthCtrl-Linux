@@ -906,8 +906,15 @@ impl Codes {
         self.w.toast(t("Code copied"));
         if p.minimize_on_copy {
             // "Leave after copying": back to whatever was open before.
-            crate::ui::lock::expect_return();
-            self.w.widget().minimize();
+            // Phosh doesn't minimise windows: when the window is still in front a moment later, it
+            // steps aside (hidden; the launcher brings it back, locked as set).
+            let win = self.w.widget().clone();
+            win.minimize();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+                if win.is_active() && !win.is_suspended() {
+                    win.set_visible(false);
+                }
+            });
         }
     }
 
