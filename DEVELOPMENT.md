@@ -33,3 +33,10 @@ Only in builds with the `testhooks` feature (`scripts/build-phone.sh --profile p
 - `AUTHCTRL_TEST_SOAK=<s>` steps through the screens (lock and unlock included) for long runs; `CTRL_TEST_RELEASE=1` reports whether each closed screen was freed. `AUTHCTRL_TEST_FONT=1.25` (or `CTRL_FONT_SCALE=1.25`) checks large text.
 
 Testing never uses real accounts: the vaults are made-up, the importer samples are the Aegis/Stratum test files, QR pictures are generated (`qrencode`, `authcore::qr::render`). The camera scanner is never pointed at anything in tests.
+
+## Releases
+
+Releases are built by GitHub Actions, not on the PC (`.github/workflows/ci.yml`): bump `version` in
+`Cargo.toml`, write the release note as the commit message's body, push to main. The tests run first;
+then `scripts/make-release.sh` builds the tarball natively on aarch64 in Alpine edge, and the release is
+published with the tarball, its SHA-256 and a build attestation.
