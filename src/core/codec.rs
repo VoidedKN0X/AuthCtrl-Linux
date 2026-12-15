@@ -69,7 +69,7 @@ pub mod hex {
 
     pub fn decode(text: &str) -> Result<Vec<u8>, FormatError> {
         let s = text.trim().as_bytes();
-        if s.len() % 2 != 0 {
+        if !s.len().is_multiple_of(2) {
             return Err(FormatError::new("Odd number of hex digits"));
         }
         let digit = |c: u8| -> Result<u8, FormatError> {

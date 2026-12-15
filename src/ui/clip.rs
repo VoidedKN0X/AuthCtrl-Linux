@@ -52,9 +52,8 @@ pub fn copy(code: &str, clear_after_ms: u64) {
 pub fn clear_if_ours() {
     let Some(cb) = clipboard() else { return };
     let ours = OURS.with(|o| o.borrow_mut().take());
-    if let (Some(ours), Some(cur)) = (ours, cb.content()) {
-        if cb.is_local() && cur == ours {
+    if let (Some(ours), Some(cur)) = (ours, cb.content())
+        && cb.is_local() && cur == ours {
             let _ = cb.set_content(None::<&gdk::ContentProvider>);
         }
-    }
 }

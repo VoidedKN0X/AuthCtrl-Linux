@@ -107,7 +107,7 @@ pub fn gcm_open(key: &[u8], nonce: &[u8], data_and_tag: &[u8], aad: &[u8]) -> Op
 /// AES-256-CBC with PKCS#7 padding (Stratum's legacy backups); None when the padding is wrong.
 pub fn cbc_open(key: &[u8], iv: &[u8], data: &[u8]) -> Option<Vec<u8>> {
     use cbc::cipher::{BlockModeDecrypt, KeyIvInit, block_padding::Pkcs7};
-    if key.len() != 32 || iv.len() != 16 || data.is_empty() || data.len() % 16 != 0 {
+    if key.len() != 32 || iv.len() != 16 || data.is_empty() || !data.len().is_multiple_of(16) {
         return None;
     }
     let d = cbc::Decryptor::<aes::Aes256>::new_from_slices(key, iv).ok()?;

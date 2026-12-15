@@ -148,11 +148,10 @@ pub fn merge(content: &VaultContent, entries: &[Entry], groups: &[Group]) -> Vau
         taken.insert(uuid.clone());
         let mut gs: Vec<String> = Vec::new();
         for g in &e.groups {
-            if let Some(m) = map.get(g) {
-                if !gs.contains(m) {
+            if let Some(m) = map.get(g)
+                && !gs.contains(m) {
                     gs.push(m.clone());
                 }
-            }
         }
         out.push(Entry { uuid, groups: gs, ..e.clone() });
     }

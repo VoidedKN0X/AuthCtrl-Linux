@@ -70,14 +70,13 @@ pub fn start(w: &Window) {
     let w = w.clone();
     shots(&w);
     glib::spawn_future_local(async move {
-        if let Some(n) = crate::hook!("AUTHCTRL_TEST_SEED").ok().and_then(|v| v.parse::<usize>().ok()) {
-            if !vault::exists() && vault::create(Zeroizing::new(password())).await.is_ok() {
+        if let Some(n) = crate::hook!("AUTHCTRL_TEST_SEED").ok().and_then(|v| v.parse::<usize>().ok())
+            && !vault::exists() && vault::create(Zeroizing::new(password())).await.is_ok() {
                 let content = synthetic(n);
                 let _ = vault::update(move |_| content);
                 crate::data::prefs::update(|p| p.unbacked_changes = false);
                 w.show_home();
             }
-        }
         if crate::hook!("AUTHCTRL_TEST_UNLOCK").is_ok() && vault::exists() && !vault::is_open() {
             eprintln!("TEST unlock: {:?}", vault::unlock_with_password(Zeroizing::new(password())).await);
             if vault::is_open() {
@@ -225,11 +224,10 @@ pub fn open_named(w: &Window, step: &str) {
 /// Clicks the first button whose tooltip or label is [text] (to walk through a flow).
 fn click_labelled(root: &gtk::Widget, text: &str) {
     fn find(w: &gtk::Widget, text: &str) -> Option<gtk::Button> {
-        if let Some(b) = w.downcast_ref::<gtk::Button>() {
-            if b.is_mapped() && (b.tooltip_text().as_deref() == Some(text) || b.label().as_deref() == Some(text) || b.child().and_downcast::<gtk::Label>().is_some_and(|l| l.label() == text)) {
+        if let Some(b) = w.downcast_ref::<gtk::Button>()
+            && b.is_mapped() && (b.tooltip_text().as_deref() == Some(text) || b.label().as_deref() == Some(text) || b.child().and_downcast::<gtk::Label>().is_some_and(|l| l.label() == text)) {
                 return Some(b.clone());
             }
-        }
         let mut c = w.first_child();
         while let Some(ch) = c {
             if let Some(b) = find(&ch, text) {

@@ -76,8 +76,8 @@ fn unsupported() -> FormatError {
 pub fn read(bytes: &[u8]) -> Result<ImportStep, FormatError> {
     let text = std::str::from_utf8(bytes).ok();
     let trimmed = text.map(|t| t.trim().trim_start_matches('\u{feff}').trim()).unwrap_or("");
-    if trimmed.starts_with('{') {
-        if let Ok(obj) = json::parse_object(trimmed) {
+    if trimmed.starts_with('{')
+        && let Ok(obj) = json::parse_object(trimmed) {
             if obj.has("header") && obj.get("db").is_some() {
                 return read_aegis(trimmed);
             }
@@ -98,12 +98,10 @@ pub fn read(bytes: &[u8]) -> Result<ImportStep, FormatError> {
             }
             return Err(unsupported());
         }
-    }
-    if trimmed.starts_with('[') {
-        if let Ok(J::Arr(arr)) = json::parse(trimmed) {
+    if trimmed.starts_with('[')
+        && let Ok(J::Arr(arr)) = json::parse(trimmed) {
             return Ok(ImportStep::Done(and_otp_entries(&arr)?));
         }
-    }
     if is_stratum_encrypted(bytes) {
         return stratum_encrypted(bytes);
     }
@@ -292,11 +290,10 @@ fn and_otp_entries(arr: &[J]) -> Result<ImportResult, FormatError> {
                 // andOTP's tags become groups (one group per tag name).
                 let mut g: Vec<String> = Vec::new();
                 for tag in o.opt_arr("tags").into_iter().flatten().filter_map(J::as_str) {
-                    if let Some(id) = tags.uuid(Some(tag)) {
-                        if !g.contains(&id) {
+                    if let Some(id) = tags.uuid(Some(tag))
+                        && !g.contains(&id) {
                             g.push(id);
                         }
-                    }
                 }
                 e.groups = g;
                 entries.push(e);
@@ -379,11 +376,10 @@ pub fn read_uri_list(text: &str) -> ImportResult {
                         let o = json::parse_object(&display).ok();
                         let mut g: Vec<String> = Vec::new();
                         for tag in o.as_ref().and_then(|o| o.opt_arr("tags")).into_iter().flatten().filter_map(J::as_str) {
-                            if let Some(id) = tags.uuid(Some(tag)) {
-                                if !g.contains(&id) {
+                            if let Some(id) = tags.uuid(Some(tag))
+                                && !g.contains(&id) {
                                     g.push(id);
                                 }
-                            }
                         }
                         e.groups = g;
                         e.favorite = o.as_ref().and_then(|o| o.opt_bool("pinned")).unwrap_or(false);
@@ -846,11 +842,10 @@ pub fn stratum(obj: &JObj) -> Result<ImportResult, FormatError> {
             Ok((mut e, secret_text)) => {
                 let mut g = Vec::new();
                 for name in by_secret.iter().find(|(s, _)| *s == secret_text).map(|(_, l)| l.clone()).unwrap_or_default() {
-                    if let Some(id) = groups.uuid(Some(&name)) {
-                        if !g.contains(&id) {
+                    if let Some(id) = groups.uuid(Some(&name))
+                        && !g.contains(&id) {
                             g.push(id);
                         }
-                    }
                 }
                 e.groups = g;
                 entries.push(e);
@@ -907,8 +902,8 @@ pub mod prefs_xml {
         let mut i = 0;
         while i < s.len() {
             let c = s[i..].chars().next().expect("char");
-            if c == '&' {
-                if let Some(end) = s[i..].find(';').map(|e| e + i) {
+            if c == '&'
+                && let Some(end) = s[i..].find(';').map(|e| e + i) {
                     let name = &s[i + 1..end];
                     let rep = match name {
                         "quot" => Some("\"".to_string()),
@@ -926,7 +921,6 @@ pub mod prefs_xml {
                         continue;
                     }
                 }
-            }
             out.push(c);
             i += c.len_utf8();
         }

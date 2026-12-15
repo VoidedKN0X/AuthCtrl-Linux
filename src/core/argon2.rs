@@ -175,7 +175,7 @@ pub fn argon2id(password: &[u8], salt: &[u8], iterations: u32, memory_kib: u32, 
                 }
                 let mut curr = lane * lane_length + slice * segment + start;
                 for index in start..segment {
-                    let prev_index = if curr % lane_length == 0 { curr + lane_length - 1 } else { curr - 1 };
+                    let prev_index = if curr.is_multiple_of(lane_length) { curr + lane_length - 1 } else { curr - 1 };
                     let pseudo: u64 = if independent {
                         if index % WORDS == 0 {
                             next_addresses(&mut input, &mut address, &zero, &mut r, &mut tmp);

@@ -14,11 +14,10 @@ pub fn decode_luma(luma: &[u8], w: usize, h: usize) -> Option<String> {
             if invert { 255 - v } else { v }
         });
         for g in img.detect_grids() {
-            if let Ok((_, text)) = g.decode() {
-                if !text.is_empty() {
+            if let Ok((_, text)) = g.decode()
+                && !text.is_empty() {
                     return Some(text);
                 }
-            }
         }
     }
     None

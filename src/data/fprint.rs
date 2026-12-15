@@ -42,11 +42,10 @@ pub async fn verify() -> bool {
     let (tx, rx) = async_channel::bounded::<bool>(1);
     #[allow(deprecated)]
     let sub = conn.signal_subscribe(Some("net.reactivated.Fprint"), Some(iface), Some("VerifyStatus"), Some(&path), None, gio::DBusSignalFlags::NONE, move |_, _, _, _, _, params| {
-        if let Some((result, done)) = params.get::<(String, bool)>() {
-            if done || result == "verify-match" {
+        if let Some((result, done)) = params.get::<(String, bool)>()
+            && (done || result == "verify-match") {
                 let _ = tx.try_send(result == "verify-match");
             }
-        }
     });
     let started = call(&conn, &path, iface, "VerifyStart", Some(&("any",).to_variant())).await.is_ok();
     let ok = started && matches!(glib::future_with_timeout(std::time::Duration::from_secs(30), rx.recv()).await, Ok(Ok(true)));

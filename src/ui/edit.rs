@@ -215,12 +215,11 @@ pub fn page(w: &Window, uuid: Option<String>) -> adw::NavigationPage {
         let (ws, name) = (Rc::downgrade(&s), issuer.text().to_string());
         glib::spawn_future_local(async move {
             let icons = iconstore::first_suggestions(vec![name]).await;
-            if let (Some(s), Some(Some(icon))) = (ws.upgrade(), icons.into_iter().next()) {
-                if s.icon.borrow().is_none() {
+            if let (Some(s), Some(Some(icon))) = (ws.upgrade(), icons.into_iter().next())
+                && s.icon.borrow().is_none() {
                     s.icon.replace(Some(icon));
                     s.show_avatar();
                 }
-            }
         });
     }
 
@@ -251,11 +250,10 @@ pub fn page(w: &Window, uuid: Option<String>) -> adw::NavigationPage {
         });
         let ws = Rc::downgrade(&s);
         issuer.connect_changed(move |_| {
-            if let Some(s) = ws.upgrade() {
-                if s.icon.borrow().is_none() {
+            if let Some(s) = ws.upgrade()
+                && s.icon.borrow().is_none() {
                     s.show_avatar();
                 }
-            }
         });
         let ws = Rc::downgrade(&s);
         pic_btn.connect_clicked(move |_| {

@@ -161,12 +161,11 @@ fn security_group(w: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
         // Only when fprintd has a reader with a finger set up.
         let b = bio.downgrade();
         glib::spawn_future_local(async move {
-            if fprint::available().await {
-                if let Some(b) = b.upgrade() {
+            if fprint::available().await
+                && let Some(b) = b.upgrade() {
                     b.set_sensitive(true);
                     b.set_subtitle(&esc(t("Adding or removing a fingerprint on the phone turns it off")));
                 }
-            }
         });
     }
     {

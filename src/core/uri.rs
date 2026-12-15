@@ -88,11 +88,10 @@ pub fn parse(text: &str) -> Result<Entry, FormatError> {
     };
     let info = OtpInfo::full(t, secret, if t == OtpType::Motp { Algo::Md5 } else { algo }, digits, period, counter, pin);
     // A Yandex or mOTP link may come without its PIN; it's asked for before the entry is saved.
-    if t != OtpType::Yandex && t != OtpType::Motp {
-        if let Some(p) = info.problem() {
+    if t != OtpType::Yandex && t != OtpType::Motp
+        && let Some(p) = info.problem() {
             return Err(FormatError::new(p));
         }
-    }
     Ok(Entry::new(&name, &issuer, info))
 }
 
@@ -120,11 +119,10 @@ pub fn build(entry: &Entry) -> String {
         params.push(("digits", info.digits.to_string()));
         params.push(("algorithm", info.algo.id().to_string()));
         params.push(("secret", base32::encode(&info.secret)));
-        if info.otp_type == OtpType::Yandex {
-            if let Some(pin) = &info.pin {
+        if info.otp_type == OtpType::Yandex
+            && let Some(pin) = &info.pin {
                 params.push(("pin", base32::encode(pin.as_bytes())));
             }
-        }
     }
     s.push('/');
     if !entry.issuer.is_empty() {

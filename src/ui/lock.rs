@@ -92,11 +92,10 @@ pub fn activity_changed(active: bool) {
                 return;
             }
         }
-        if !vault::is_open() {
-            if let Some(w) = Window::current() {
+        if !vault::is_open()
+            && let Some(w) = Window::current() {
                 offer_fingerprint(&w);
             }
-        }
     }
 }
 
@@ -485,14 +484,13 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
     if vault::biometric_enabled() && !reminder_due {
         let (finger, w2) = (finger.downgrade(), w.clone());
         glib::spawn_future_local(async move {
-            if fprint::available().await {
-                if let Some(b) = finger.upgrade() {
+            if fprint::available().await
+                && let Some(b) = finger.upgrade() {
                     b.set_visible(true);
                     if w2.widget().is_active() {
                         offer_fingerprint(&w2);
                     }
                 }
-            }
         });
     }
     {

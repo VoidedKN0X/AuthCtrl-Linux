@@ -140,12 +140,11 @@ fn parse_params(bytes: &[u8]) -> Result<Entry, FormatError> {
         _ => return Err(FormatError::new(format!("Unsupported code type in the transfer: {t}"))),
     };
     // Like Aegis: an "Issuer:Account" name without a separate issuer is split.
-    if issuer.is_empty() {
-        if let Some(c) = name.find(':') {
+    if issuer.is_empty()
+        && let Some(c) = name.find(':') {
             issuer = name[..c].to_string();
             name = name[c + 1..].to_string();
         }
-    }
     Ok(Entry::new(&name, &issuer, OtpInfo::full(ty, secret, a, d, 30, if ty == OtpType::Hotp { counter as i64 } else { 0 }, None)))
 }
 

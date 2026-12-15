@@ -63,9 +63,9 @@ pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
     }
     let key = block(async move {
         let kr = keyring().await?;
-        if let Ok(items) = kr.search_items(&attrs(kind)).await {
-            if let Some(item) = items.first() {
-                if let Ok(s) = item.secret().await {
+        if let Ok(items) = kr.search_items(&attrs(kind)).await
+            && let Some(item) = items.first()
+                && let Ok(s) = item.secret().await {
                     let b = authcore::codec::b64::decode(std::str::from_utf8(s.as_bytes()).ok()?).ok()?;
                     if b.len() == 32 {
                         let mut k = [0u8; 32];
@@ -73,8 +73,6 @@ pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
                         return Some(k);
                     }
                 }
-            }
-        }
         if !create {
             return None;
         }
@@ -109,13 +107,11 @@ pub fn delete(kind: &'static str) {
 
 /// Locking: the key leaves memory too (it comes back from the keyring when needed).
 pub fn forget(kind: &'static str) {
-    if let Ok(mut c) = CACHE.lock() {
-        if let Some(m) = c.as_mut() {
-            if let Some(mut v) = m.remove(kind) {
+    if let Ok(mut c) = CACHE.lock()
+        && let Some(m) = c.as_mut()
+            && let Some(mut v) = m.remove(kind) {
                 v.zeroize();
             }
-        }
-    }
 }
 
 /// Test instances on a machine without a usable keyring (headless checks): AUTHCTRL_TEST_KEYS_DIR

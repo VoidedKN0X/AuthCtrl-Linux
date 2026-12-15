@@ -359,7 +359,7 @@ pub fn view(w: &Window) -> gtk::Widget {
 }
 
 thread_local! {
-    static CURRENT: RefCell<std::rc::Weak<Codes>> = RefCell::new(std::rc::Weak::new());
+    static CURRENT: RefCell<std::rc::Weak<Codes>> = const { RefCell::new(std::rc::Weak::new()) };
 }
 
 /// Test builds: the touch-and-hold menu of the [i]th account in the list.
@@ -1032,20 +1032,16 @@ impl Codes {
         let bounds = |i: usize| rows[i].card.compute_bounds(&self.list).map(|b| (b.y() as f64, b.height() as f64));
         // Past the middle of the next or previous account (of the same kind: favourites stay on top).
         let mut to = from;
-        if from + 1 < rows.len() && rows[from + 1].entry.favorite == fav {
-            if let Some((ty, th)) = bounds(from + 1) {
-                if y > ty + th / 2.0 {
+        if from + 1 < rows.len() && rows[from + 1].entry.favorite == fav
+            && let Some((ty, th)) = bounds(from + 1)
+                && y > ty + th / 2.0 {
                     to = from + 1;
                 }
-            }
-        }
-        if to == from && from > 0 && rows[from - 1].entry.favorite == fav {
-            if let Some((ty, th)) = bounds(from - 1) {
-                if y < ty + th / 2.0 {
+        if to == from && from > 0 && rows[from - 1].entry.favorite == fav
+            && let Some((ty, th)) = bounds(from - 1)
+                && y < ty + th / 2.0 {
                     to = from - 1;
                 }
-            }
-        }
         if to != from {
             let mut rows = rows;
             let r = rows.remove(from);

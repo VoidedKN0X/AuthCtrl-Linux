@@ -150,12 +150,12 @@ pub fn open(w: &Window) {
                         return;
                     }
                     let i = n.fetch_add(1, Ordering::Relaxed);
-                    if i % 2 == 0 {
+                    if i.is_multiple_of(2) {
                         let (px, w, h) = small(f, 640);
                         let _ = tx.try_send(Msg::Frame(px, w, h));
                     }
                     // Every third frame is read for a code (the others keep the picture moving).
-                    if i % 3 == 0 {
+                    if i.is_multiple_of(3) {
                         let (l, w, h) = luma(f, 960);
                         if let Some(text) = authcore::qr::decode_luma(&l, w, h) {
                             found.store(true, Ordering::Relaxed);

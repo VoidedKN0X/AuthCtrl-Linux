@@ -117,11 +117,10 @@ fn params_from_json(o: &JObj) -> Result<Params, FormatError> {
 
 fn slot_to_json(s: &Slot) -> J {
     let mut o = JObj::new().with("type", s.slot_type).with("uuid", s.uuid.as_str()).with("key", hex::encode(&s.key)).with("key_params", params_to_json(&s.key_params));
-    if s.slot_type == SLOT_PASSWORD {
-        if let Some(sc) = &s.scrypt {
+    if s.slot_type == SLOT_PASSWORD
+        && let Some(sc) = &s.scrypt {
             o = o.with("n", sc.n).with("r", sc.r).with("p", sc.p).with("salt", hex::encode(&sc.salt)).with("repaired", s.repaired).with("is_backup", s.is_backup);
         }
-    }
     J::Obj(o)
 }
 
@@ -207,11 +206,10 @@ pub fn unlock_with_password(file: &VaultFile, password: &str) -> Option<Zeroizin
         for pw in attempts {
             let Ok(kek) = crypto::scrypt(&pw, &s.salt, s.n, s.r, s.p, 32) else { continue };
             let kek = Zeroizing::new(kek);
-            if let Some(key) = open(&kek, &slot.key, &slot.key_params) {
-                if key.len() == 32 {
+            if let Some(key) = open(&kek, &slot.key, &slot.key_params)
+                && key.len() == 32 {
                     return Some(Zeroizing::new(key));
                 }
-            }
         }
     }
     None
