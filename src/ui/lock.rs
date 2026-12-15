@@ -587,6 +587,9 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
                     }
                     ok();
                 } else {
+                    // Wrong passwords here count towards the wait too: say so when it started.
+                    let left = vault::lockout_remaining();
+                    wrong.set_label(&if left > 0 { f("Too many tries. Try again in {n} s", &[("n", &((left + 999) / 1000))]) } else { t("Wrong password").to_string() });
                     wrong.set_visible(true);
                     pw.grab_focus();
                 }
@@ -734,7 +737,8 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
             if !ok {
                 busy.set(false);
                 working.set_visible(false);
-                err.set_label(t("Wrong password"));
+                let left = vault::lockout_remaining();
+                err.set_label(&if left > 0 { f("Too many tries. Try again in {n} s", &[("n", &((left + 999) / 1000))]) } else { t("Wrong password").to_string() });
                 err.set_visible(true);
                 d.set_can_close(true);
                 return;

@@ -222,10 +222,7 @@ pub async fn unlock_with_password(password: Zeroizing<String>) -> UnlockResult {
     .ok()
     .flatten();
     let Some((key, content)) = r else {
-        if fails >= MAX_TRIES {
-            let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
-            start_lockout((30_000i64 << shift).min(900_000));
-        }
+        wrong_password(fails);
         return UnlockResult::Wrong;
     };
     let Some(content) = content else { return UnlockResult::Damaged };
@@ -237,20 +234,33 @@ pub async fn unlock_with_password(password: Zeroizing<String>) -> UnlockResult {
     UnlockResult::Ok
 }
 
-/// Checks [password] without changing anything (for showing secrets and plain exports).
+/// After a wrong password (the [fails]th in a row): from the fifth on, a wait of 30 seconds,
+/// doubling every five tries up to 15 minutes.
+fn wrong_password(fails: i64) {
+    if fails >= MAX_TRIES {
+        let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
+        start_lockout((30_000i64 << shift).min(900_000));
+    }
+}
+
+/// Checks [password] without changing anything (for showing secrets and plain exports). Counted
+/// and limited like unlocking: otherwise anyone holding the unlocked phone could guess the
+/// password here without ever waiting.
 pub async fn check_password(password: Zeroizing<String>) -> bool {
     if lockout_remaining() > 0 {
         return false;
     }
+    let fails = update_meta(|m| m.failed += 1).failed;
     let Some(file) = read_file() else { return false };
     let key = gio::spawn_blocking(move || aegis::unlock_with_password(&file, &password)).await.ok().flatten();
-    let Some(key) = key else {
-        update_meta(|m| m.failed += 1);
-        return false;
-    };
-    let same = STATE.with(|s| s.borrow().master.as_ref().is_some_and(|m| m.as_slice() == key.as_slice()));
+    let same = key.is_some_and(|key| STATE.with(|s| s.borrow().master.as_ref().is_some_and(|m| m.as_slice() == key.as_slice())));
     if same {
-        mark_password_used();
+        update_meta(|m| {
+            m.failed = 0;
+            m.password_used_at = super::now_ms();
+        });
+    } else {
+        wrong_password(fails);
     }
     same
 }
