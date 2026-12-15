@@ -37,7 +37,7 @@ pub fn view(w: &Window) -> gtk::Widget {
     let root = vbox(0);
     let (head, _) = crate::ui::home::tab_title(w, t("Vault"), &[]);
     root.append(&head);
-    let (sw, col) = page_column(116);
+    let (sw, col) = page_column(100);
     root.append(&sw);
     let body = vbox(0);
     col.append(&body);

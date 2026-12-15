@@ -160,7 +160,7 @@ pub fn view(w: &Window) -> gtk::Widget {
 
     let col = vbox(0);
     col.set_margin_top(4);
-    col.set_margin_bottom(116);
+    col.set_margin_bottom(100);
     let banners = vbox(0);
     col.append(&banners);
     let no_match = message_view("system-search-symbolic", t("Nothing matches"), None, None);
