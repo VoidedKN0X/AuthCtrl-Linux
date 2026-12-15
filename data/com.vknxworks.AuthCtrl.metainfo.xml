@@ -45,6 +45,24 @@
     <control>pointing</control>
     <internet>offline-only</internet>
   </supports>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AuthCtrl-Linux/main/data/screenshots/1-codes.png</image>
+      <caption>Your codes, with favourites and groups</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AuthCtrl-Linux/main/data/screenshots/2-edit-account.png</image>
+      <caption>Adding or editing an account</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AuthCtrl-Linux/main/data/screenshots/3-vault.png</image>
+      <caption>The encrypted vault, backups and exports</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/AuthCtrl-Linux/main/data/screenshots/4-settings.png</image>
+      <caption>Settings</caption>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="1.0.0" date="2026-12-15">

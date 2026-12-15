@@ -10,6 +10,14 @@ A native Rust + GTK4/libadwaita app for postmarketOS / Alpine with Phosh, built 
 
 AuthCtrl is an independent app; it is not affiliated with or endorsed by Aegis Authenticator or Beem Development.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-codes.png" width="200" alt="Your codes, with favourites and groups">
+  <img src="data/screenshots/2-edit-account.png" width="200" alt="Adding or editing an account">
+  <img src="data/screenshots/3-vault.png" width="200" alt="The encrypted vault, backups and exports">
+</p>
+
 ## Features
 
 - **Works fully offline.** AuthCtrl has no network code at all and never goes online. Your secrets stay on the phone, encrypted.
