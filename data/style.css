@@ -169,3 +169,5 @@ dropdown.card > button label { font-weight: 400; }
 .egg-bubble.fading { opacity: 0; }
 .ctrl-label.accent-text { color: var(--accent-color); }
 .ctrl-label.warning { color: var(--ctrl-warning); }
+/* Messages above the floating tab bar. */
+toastoverlay.above-bar > toast { margin-bottom: 76px; }

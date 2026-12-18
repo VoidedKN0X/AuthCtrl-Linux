@@ -55,6 +55,7 @@ thread_local! {
 
 fn startup(app: &adw::Application) {
     app::set(app);
+    lock_with_the_phone();
     let p = data::prefs::get();
     if let Some(display) = gtk::gdk::Display::default() {
         gtk::IconTheme::for_display(&display).add_resource_path(&format!("{RES}/icons"));
@@ -105,7 +106,55 @@ fn activate(app: &adw::Application) {
     }
 }
 
+unsafe extern "C" {
+    fn setrlimit(resource: std::ffi::c_int, rlim: *const [u64; 2]) -> std::ffi::c_int;
+}
+
+/// No core dumps: one would hold the vault key and the codes on screen (the core size limit is 0;
+/// systemd-coredump then logs a crash without storing memory). As guard.rs does in the other Ctrl
+/// apps; the "not dumpable" flag is left alone because the desktop portal refuses such an app.
+fn harden_process() {
+    const RLIMIT_CORE: std::ffi::c_int = 4;
+    unsafe {
+        setrlimit(RLIMIT_CORE, &[0u64, 0u64]);
+    }
+}
+
+/// Locks the vault when the phone locks its screen or is about to sleep (the login service's Lock
+/// and PrepareForSleep signals and the shell's screen saver), whatever the "lock after" time is.
+fn lock_with_the_phone() {
+    fn lock_now() {
+        match ui::window::Window::current() {
+            Some(w) => w.lock(),
+            None => data::vault::close(),
+        }
+    }
+    gio::bus_get(gio::BusType::System, gio::Cancellable::NONE, |conn| {
+        let Ok(conn) = conn else { return };
+        #[allow(deprecated)]
+        conn.signal_subscribe(Some("org.freedesktop.login1"), Some("org.freedesktop.login1.Manager"), Some("PrepareForSleep"), Some("/org/freedesktop/login1"), None, gio::DBusSignalFlags::NONE, |_, _, _, _, _, p| {
+            if p.get::<(bool,)>().is_some_and(|(going,)| going) {
+                lock_now();
+            }
+        });
+        #[allow(deprecated)]
+        conn.signal_subscribe(Some("org.freedesktop.login1"), Some("org.freedesktop.login1.Session"), Some("Lock"), None, None, gio::DBusSignalFlags::NONE, |_, _, _, _, _, _| lock_now());
+        std::mem::forget(conn);
+    });
+    gio::bus_get(gio::BusType::Session, gio::Cancellable::NONE, |conn| {
+        let Ok(conn) = conn else { return };
+        #[allow(deprecated)]
+        conn.signal_subscribe(None, Some("org.gnome.ScreenSaver"), Some("ActiveChanged"), Some("/org/gnome/ScreenSaver"), None, gio::DBusSignalFlags::NONE, |_, _, _, _, _, p| {
+            if p.get::<(bool,)>().is_some_and(|(active,)| active) {
+                lock_now();
+            }
+        });
+        std::mem::forget(conn);
+    });
+}
+
 fn main() -> glib::ExitCode {
+    harden_process();
     let mut args: Vec<String> = std::env::args().collect();
     gio::resources_register_include!("authctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN).build();
