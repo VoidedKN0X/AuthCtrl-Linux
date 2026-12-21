@@ -65,6 +65,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.5" date="2026-12-21">
+      <description>
+        <p>The QR scanner always uses the main back camera (it sometimes opened the wide-angle one).</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.5</url>
+    </release>
     <release version="1.0.4" date="2026-12-18">
       <description>
         <p>AuthCtrl now locks whenever the phone's screen locks or the phone goes to sleep, and a faulty camera driver can no longer make the QR scanner read outside its picture. Messages appear above the tab bar.</p>
