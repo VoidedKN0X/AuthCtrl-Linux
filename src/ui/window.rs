@@ -85,9 +85,6 @@ impl Window {
         let top = gtk::Overlay::new();
         top.set_child(Some(&toasts));
         let win = adw::ApplicationWindow::builder().application(app).title("AuthCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&top).build();
-        if crate::test_mode() {
-            win.add_css_class("devel");
-        }
         crate::ui::release::watch(&win, &nav);
         let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
         this.0.win.connect_is_active_notify(|w| crate::ui::lock::activity_changed(w.is_active()));
