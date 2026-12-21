@@ -64,6 +64,9 @@ unsafe extern "C" {
     fn ccam_free(s: *mut c_char);
     fn ccam_open(id: *const c_char, w: u32, h: u32, raw: c_int, initial: *const Controls, cb: FrameCb, user: *mut c_void, orientation: *mut c_int, err: *mut c_char, errlen: usize) -> *mut CSession;
     fn ccam_close(s: *mut CSession);
+    /// The bridge's rule for how much of a frame is read (cpp/ccam_bounds.h).
+    #[cfg(test)]
+    fn ccam_frame_len_checked(plane_offset: u64, plane_length: u64, map_len: u64, used: u64) -> usize;
 }
 
 /// One frame: RGBX/BGRX pixels (4 bytes each), rows [stride] bytes apart.
@@ -76,7 +79,7 @@ pub struct Frame<'a> {
 
 pub type Handler = Box<dyn FnMut(&Frame) + Send>;
 
-/// The back camera's id (or the first one), from libcamera's list; None without cameras.
+/// The main back camera's id (or the first camera), from libcamera's list; None without cameras.
 pub fn back_camera() -> Option<String> {
     let text = unsafe {
         let p = ccam_info_json();
@@ -87,10 +90,33 @@ pub fn back_camera() -> Option<String> {
         ccam_free(p);
         s
     };
-    let list = authcore::json::parse(&text).ok()?;
-    let cams = list.as_arr()?;
-    let pick = cams.iter().filter_map(|c| c.as_obj()).find(|c| c.opt_int("location") == Some(1)).or_else(|| cams.iter().filter_map(|c| c.as_obj()).next())?;
-    pick.opt_str("id")
+    pick_back(&text)
+}
+
+/// Of the cameras on the back the one with the largest sensor (the main camera, not the
+/// wide-angle one): libcamera lists cameras in the order their drivers happened to load, which
+/// differs from start to start, so "the first on the back" was sometimes the wide-angle lens.
+fn pick_back(info: &str) -> Option<String> {
+    let list = authcore::json::parse(info).ok()?;
+    let cams: Vec<&authcore::json::JObj> = list.as_arr()?.iter().filter_map(|c| c.as_obj()).collect();
+    let area = |c: &authcore::json::JObj| -> i64 {
+        let v: Vec<i64> = c.opt_arr("pixel_array").map(|a| a.iter().filter_map(|x| x.as_i64()).collect()).unwrap_or_default();
+        if v.len() == 2 { v[0].max(0).saturating_mul(v[1].max(0)) } else { 0 }
+    };
+    let mut back: Vec<&&authcore::json::JObj> = cams.iter().filter(|c| c.opt_int("location") == Some(1)).collect();
+    // Largest first; equal sensors by id, so the choice never depends on the list's order.
+    back.sort_by_key(|c| (std::cmp::Reverse(area(c)), c.opt_str("id").unwrap_or_default()));
+    back.first().map(|c| **c).or_else(|| cams.first().copied())?.opt_str("id")
+}
+
+/// Whether [len] bytes hold [height] rows of 4-byte pixels, [stride] apart (the last row needn't
+/// be padded to the stride): a frame shorter than its rows is never handed on.
+fn holds(len: usize, width: u32, height: u32, stride: u32) -> bool {
+    let (h, stride, row) = (height as usize, stride as usize, (width as usize).saturating_mul(4));
+    if width == 0 || h == 0 || stride < row {
+        return false;
+    }
+    stride.checked_mul(h - 1).and_then(|n| n.checked_add(row)).is_some_and(|need| len >= need)
 }
 
 extern "C" fn trampoline(user: *mut c_void, main: *const CImage, _raw: *const CImage, _meta: *const Meta) {
@@ -102,7 +128,7 @@ extern "C" fn trampoline(user: *mut c_void, main: *const CImage, _raw: *const CI
     unsafe {
         let h = &mut *(user as *mut Handler);
         let c = &*main;
-        if c.data.is_null() || c.width == 0 || c.height == 0 {
+        if c.data.is_null() || !holds(c.len, c.width, c.height, c.stride) {
             return;
         }
         let f = Frame { data: std::slice::from_raw_parts(c.data, c.len), width: c.width, height: c.height, stride: c.stride };
@@ -151,5 +177,69 @@ impl Drop for Session {
             ccam_close(self.p);
             drop(Box::from_raw(self.user));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn len(offset: u64, length: u64, map: u64, used: u64) -> usize {
+        unsafe { ccam_frame_len_checked(offset, length, map, used) }
+    }
+
+    /// The frame size rule with the layouts real cameras report: a real frame is always handed on
+    /// whole, and nothing is ever read past the plane or its mapping.
+    #[test]
+    fn frame_len_real_layouts() {
+        // The scanner's 1280x960 and 1600x1200 XBGR8888 frames: the plane is the picture.
+        for (w, h) in [(1280u64, 960u64), (1600, 1200), (1920, 1080)] {
+            let plane = w * 4 * h;
+            assert_eq!(len(0, plane, plane, plane), plane as usize);
+            assert!(holds(plane as usize, w as u32, h as u32, (w * 4) as u32));
+            // Drivers that report nothing filled (0) for every frame: the whole plane.
+            assert_eq!(len(0, plane, plane, 0), plane as usize);
+            // A plane rounded up to whole pages, or at an offset inside a larger mapping.
+            let pages = plane.div_ceil(4096) * 4096;
+            assert_eq!(len(0, pages, pages, plane), plane as usize);
+            assert_eq!(len(4096, plane, plane + 8192, plane), plane as usize);
+        }
+        // A stride wider than the row; the last row without its padding.
+        assert!(holds(5200 * 959 + 5120, 1280, 960, 5200));
+    }
+
+    /// The main back camera whatever order libcamera lists the cameras in.
+    #[test]
+    fn back_camera_choice() {
+        let cams = [
+            r#"{"id":"front","model":"s5kkd1","location":0,"pixel_array":[6528,4896]}"#,
+            r#"{"id":"wide","model":"ov13b10","location":1,"pixel_array":[4208,3120]}"#,
+            r#"{"id":"main","model":"imx896","location":1,"pixel_array":[8192,6144]}"#,
+        ];
+        for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            let json = format!("[{}]", order.iter().map(|i| cams[*i]).collect::<Vec<_>>().join(","));
+            assert_eq!(pick_back(&json).as_deref(), Some("main"));
+        }
+        // Only a front camera, or none.
+        assert_eq!(pick_back(&format!("[{}]", cams[0])).as_deref(), Some("front"));
+        assert_eq!(pick_back("[]"), None);
+        assert_eq!(pick_back("nonsense"), None);
+    }
+
+    /// What a faulty driver could say: never more than the plane, never outside the mapping.
+    #[test]
+    fn frame_len_hostile() {
+        let plane = 6400u64 * 1200;
+        assert_eq!(len(0, plane, plane, plane + 1), plane as usize);
+        assert_eq!(len(0, plane, plane, u64::MAX), plane as usize);
+        assert_eq!(len(0, plane, plane - 1, plane), 0);
+        assert_eq!(len(1, plane, plane, plane), 0);
+        assert_eq!(len(u64::MAX, 16, plane, 16), 0);
+        assert_eq!(len(16, u64::MAX, plane, 16), 0);
+        assert_eq!(len(0, 0, plane, 0), 0);
+        assert!(!holds(6400 * 1199 + 6399, 1600, 1200, 6400));
+        assert!(!holds(1 << 20, 1600, 1200, 100));
+        assert!(!holds(usize::MAX, 0, 1200, 6400));
+        assert!(!holds(100, 4, u32::MAX, u32::MAX));
     }
 }
