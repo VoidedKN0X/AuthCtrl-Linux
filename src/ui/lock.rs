@@ -504,13 +504,19 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
     p
 }
 
-/// "Forgot password?": the password can't be recovered, so the only way on is a new, empty vault.
-/// Linux phones have no system prompt for the phone's own screen lock, so a confirmation is it.
+/// "Forgot password?": the password can't be recovered, so the only way on is a new, empty vault,
+/// after a confirmation and the phone's own password (polkit, as ClockCtrl does).
 fn forget_everything(w: &Window, anchor: &gtk::Button, _msg: &gtk::Label) {
     let w = w.clone();
-    confirm(anchor, t("Start over with an empty vault?"), t("Your password can't be recovered: without it nobody, including you, can open the vault. The only way on is to delete the vault with every account in it and start again. Backups in your backup folder stay, but they need the old password too."), t("Delete everything"), true, move || {
+    confirm(anchor, t("Start over with an empty vault?"), t("Your password can't be recovered: without it nobody, including you, can open the vault. The only way on is to delete the vault with every account in it and start again. Backups in your backup folder stay, but they need the old password too. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything"), true, move || {
         let w = w.clone();
         glib::spawn_future_local(async move {
+            // The phone's own password first (its polkit prompt), so that someone who merely holds
+            // the unlocked phone can't delete the vault.
+            if !phone_password().await {
+                w.toast(t("Couldn't show the screen lock prompt"));
+                return;
+            }
             vault::wipe().await;
             prefs::reset();
             crate::data::usage::clear();
@@ -519,6 +525,19 @@ fn forget_everything(w: &Window, anchor: &gtk::Button, _msg: &gtk::Label) {
             w.show_setup();
         });
     });
+}
+
+/// Asks for the phone's own password with the system's prompt (polkit, `pkexec /bin/true`). True
+/// only when it was given.
+async fn phone_password() -> bool {
+    // Test builds: CTRL_TEST_PHONE_PASSWORD=ok|no answers instead of the prompt.
+    if let Ok(v) = crate::hook!("CTRL_TEST_PHONE_PASSWORD") {
+        return v == "ok";
+    }
+    match gtk::gio::Subprocess::newv(&[std::ffi::OsStr::new("pkexec"), std::ffi::OsStr::new("/bin/true")], gtk::gio::SubprocessFlags::STDOUT_SILENCE | gtk::gio::SubprocessFlags::STDERR_SILENCE) {
+        Ok(p) => p.wait_check_future().await.is_ok(),
+        Err(_) => false,
+    }
 }
 
 // ---------------------------------------------------------------------------------------- asking again

@@ -113,6 +113,7 @@ pub fn open_named(w: &Window, step: &str) {
     match name {
         "codes" | "vault" => w.select_tab(name),
         "you" => w.push(&crate::ui::you::page(w)),
+        "toast" => w.toast("A message that is long enough to wrap over two lines"),
         "settings" | "settings-end" => w.push(&crate::ui::settings::page(w)),
         "groups" => w.push(&crate::ui::groups::page(w)),
         "iconpacks" => w.push(&crate::ui::iconpacks::page(w)),

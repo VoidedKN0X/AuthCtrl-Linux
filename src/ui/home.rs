@@ -39,6 +39,9 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
             let Some(st) = st.upgrade() else { return };
             if st.visible_child_name().as_deref() != Some(n) {
                 crate::app::haptic("button-pressed");
+            } else if let Some(page) = st.visible_child() {
+                // The tab you are on: back to the top of its list.
+                to_top(&page);
             }
             st.set_visible_child_name(n);
         });
@@ -126,4 +129,45 @@ pub fn page(w: &Window) -> adw::NavigationPage {
         stack.set_visible_child_name(&t);
     }
     adw::NavigationPage::builder().title("AuthCtrl").tag("home").child(&overlay).build()
+}
+
+/// Scrolls the tab's main list back to its top (a tap on the tab that is already open): the first
+/// scrolled list on screen under `page` that isn't at its top. Animated over a quarter of a second;
+/// at once when animations are off or the way is long. At the top already: nothing happens.
+///
+/// A tab with no scrolled list under it at all says so in the log: either it is one fixed page, or the
+/// handler was given a stack that doesn't hold the tabs' pages and does nothing (MapsCtrl 1.0.11).
+fn to_top(page: &gtk::Widget) {
+    use adw::prelude::*;
+    let mut lists = 0;
+    let mut queue = std::collections::VecDeque::from([page.clone()]);
+    while let Some(w) = queue.pop_front() {
+        if !w.is_mapped() {
+            continue;
+        }
+        if let Some(sc) = w.downcast_ref::<gtk::ScrolledWindow>() {
+            lists += 1;
+            let adj = sc.vadjustment();
+            let from = adj.value();
+            if from > adj.lower() {
+                let animate = gtk::Settings::default().is_none_or(|s| s.is_gtk_enable_animations()) && from - adj.lower() < 20.0 * adj.page_size().max(1.0);
+                if animate {
+                    let (a2, to) = (adj.clone(), adj.lower());
+                    let target = adw::CallbackAnimationTarget::new(move |v| a2.set_value(v));
+                    adw::TimedAnimation::builder().widget(sc).value_from(from).value_to(to).duration(250).easing(adw::Easing::EaseOutCubic).target(&target).build().play();
+                } else {
+                    adj.set_value(adj.lower());
+                }
+                return;
+            }
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            c = x.next_sibling();
+            queue.push_back(x);
+        }
+    }
+    if lists == 0 {
+        gtk::glib::g_warning!("tab-to-top", "no scrolled list under the open tab: nothing to scroll");
+    }
 }
