@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.6 (2026-12-22)
+
+"Forgot password?" now also asks for the phone's own password before the vault is deleted, so someone who merely holds your unlocked phone can't wipe your codes. Tapping the tab you are on scrolls back to the top.
+
 ## v1.0.5 (2026-12-21)
 
 The QR scanner always uses the main back camera (it sometimes opened the wide-angle one).
