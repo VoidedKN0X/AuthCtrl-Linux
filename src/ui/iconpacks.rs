@@ -93,7 +93,7 @@ fn add_pack(w: &Window, busy: &Rc<Cell<bool>>) {
             Ok(p) => w.toast(&plural(p.icons.len() as i64, "{name} added: {n} icon", "{name} added: {n} icons", &[("name", &p.name)])),
             Err(e) => {
                 window::changed(Changed::IconPacks);
-                w.toast(&f("This icon pack can't be added: {error}", &[("error", &e)]));
+                w.toast(&f("This icon pack can't be added: {error}", &[("error", &reason(&e))]));
             }
         }
     });
@@ -124,4 +124,9 @@ fn assign_all(w: &Window, assigning: &Rc<Cell<bool>>) {
         assigning.set(false);
         w.toast(&if ok { plural(n, "{n} account got a picture", "{n} accounts got a picture", &[]) } else { t("Couldn't save. Is the phone's storage full?").to_string() });
     });
+}
+
+/// Why a pack can't be used: the reasons [crate::core::iconpacks] gives, or a file error in plain words.
+fn reason(e: &str) -> String {
+    crate::i18n::lookup(e).map(str::to_string).unwrap_or_else(|| crate::plain::cause(e))
 }

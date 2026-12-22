@@ -12,6 +12,14 @@ use crate::ui::window::Window;
 
 thread_local! {
     static STACK: RefCell<Option<glib::WeakRef<adw::ViewStack>>> = const { RefCell::new(None) };
+    static BAR_BLUR: RefCell<Option<glib::WeakRef<crate::ui::blurbar::BlurBar>>> = const { RefCell::new(None) };
+}
+
+/// The codes' clock changed the page: the blur under the tab bar goes along in the same frame.
+pub fn page_ticked() {
+    if let Some(b) = BAR_BLUR.with(|b| b.borrow().as_ref().and_then(|b| b.upgrade())) {
+        b.blur_with_next_frame();
+    }
 }
 
 use gtk::glib;
@@ -122,6 +130,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
+    BAR_BLUR.with(|b| b.replace(Some(bar_blur.downgrade())));
     STACK.with(|s| s.replace(Some(stack.downgrade())));
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "AUTHCTRL_TEST_FRAMES");

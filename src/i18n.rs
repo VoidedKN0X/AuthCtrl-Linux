@@ -40,6 +40,11 @@ pub fn t(s: &'static str) -> &'static str {
     table().get(s).copied().unwrap_or(s)
 }
 
+/// The translation of a text that isn't known when building (a reason from [crate::core]), if there is one.
+pub fn lookup(s: &str) -> Option<&'static str> {
+    table().get(s).copied()
+}
+
 /// A translated sentence with values: `{name}` placeholders, filled by name.
 pub fn f(template: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     let mut out = t(template).to_string();

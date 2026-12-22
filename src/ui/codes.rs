@@ -661,7 +661,9 @@ impl Codes {
     }
 
     /// Brings the rows on screen up to date ([all]: every row, for a rebuilt list).
-    fn update_visible(&self, all: bool) {
+    /// True when a row whose ring counts down was brought up to date.
+    fn update_visible(&self, all: bool) -> bool {
+        let mut any = false;
         let now = now_ms();
         let second = now / 1000;
         let p = prefs::get();
@@ -685,7 +687,9 @@ impl Codes {
             }
             r.stamp.set(second);
             self.render(r, now, &p);
+            any |= r.ring_box.is_visible();
         }
+        any
     }
 
     fn render(&self, r: &Row, now: i64, p: &prefs::Prefs) {
@@ -775,7 +779,9 @@ impl Codes {
             if !c.root.is_mapped() || !vault::is_open() || c.w.widget().is_suspended() {
                 return;
             }
-            c.update_visible(false);
+            if c.update_visible(false) {
+                crate::ui::home::page_ticked();
+            }
             c.schedule_tick();
         });
         self.tick.replace(Some(id));

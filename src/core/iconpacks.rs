@@ -157,7 +157,7 @@ pub fn install(zip_bytes: &[u8], base_dir: &Path) -> Result<(Pack, PathBuf), For
     if zip_bytes.len() as u64 > MAX_ZIP_BYTES {
         return Err(FormatError::new("The icon pack is too big"));
     }
-    let io = |e: std::io::Error| FormatError::new(format!("Couldn't install the icon pack: {e}"));
+    let io = |e: std::io::Error| FormatError::new(e.to_string());
     std::fs::create_dir_all(base_dir).map_err(io)?;
     let z = Zip::open(zip_bytes, MAX_ZIP_ENTRIES)?;
     let def = z.find("pack.json").ok_or_else(|| FormatError::new("This isn't an icon pack (no pack.json)"))?;

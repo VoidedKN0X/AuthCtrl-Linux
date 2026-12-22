@@ -176,6 +176,8 @@ mod imp {
         pub elsewhere: RefCell<Option<std::rc::Rc<dyn Fn() -> bool>>>,
         /// The check after changes elsewhere is pending.
         pub elsewhere_check: Cell<bool>,
+        /// The page changes by itself in the frame that is coming ([BlurBar::blur_with_next_frame]): since when (µs), 0 when not.
+        pub with_frame: Cell<i64>,
         pub size: Cell<(i32, i32)>,
     }
 
@@ -325,6 +327,20 @@ impl BlurBar {
         self.imp().elsewhere.replace(Some(std::rc::Rc::new(f)));
     }
 
+    /// The page is about to change by itself (a clock on it ticks): the strip is made again in the
+    /// frame that shows the change. GTK tells of a page's change only after that frame (the widget
+    /// paintable renews its picture then), so the bar used to ask for a second frame of the window:
+    /// a page that changes once a second drew twice a second. The strip now shows the page as it was
+    /// at the tick before, which nobody can see through this much blur.
+    pub fn blur_with_next_frame(&self) {
+        let imp = self.imp();
+        if self.active() && self.is_mapped() {
+            imp.stale.set(true);
+            imp.with_frame.set(glib::monotonic_time());
+            self.queue_draw();
+        }
+    }
+
     fn track(&self) -> Option<(f64, f64, u64)> {
         let t = self.imp().tracker.borrow().clone()?;
         t()
@@ -334,6 +350,11 @@ impl BlurBar {
     fn content_changed(&self) {
         let imp = self.imp();
         if !self.active() {
+            imp.stale.set(true);
+            return;
+        }
+        // This is that change: the strip is made again at the next tick, or with the next other change.
+        if glib::monotonic_time() - imp.with_frame.replace(0) < 200_000 {
             imp.stale.set(true);
             return;
         }

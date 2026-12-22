@@ -429,7 +429,7 @@ pub fn update(transform: impl FnOnce(&VaultContent) -> VaultContent) -> Result<(
     });
     let master = master.ok_or_else(|| "locked".to_string())?;
     let next = transform(&cur);
-    write_file(&next, &master, &slots).map_err(|e| e.to_string())?;
+    write_file(&next, &master, &slots).map_err(|e| crate::plain::cause(&e.to_string()))?;
     STATE.with(|s| s.borrow_mut().content = Rc::new(next));
     crate::ui::window::changed(crate::ui::window::Changed::Vault);
     super::backups::on_vault_saved();
