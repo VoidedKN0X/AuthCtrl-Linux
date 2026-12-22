@@ -1,6 +1,6 @@
 # AuthCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/AuthCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/AuthCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/AuthCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/AuthCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/AuthCtrl-Linux?label=release)](https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **An offline two-factor authenticator: your sign-in codes in an encrypted vault that never leaves your phone.**
 
@@ -36,25 +36,6 @@ AuthCtrl is an independent app; it is not affiliated with or endorsed by Aegis A
 - **Series features:** theme (System, Light, Dark, Black), colour from wallpaper (the phone's accent colour, on by default), reduce transparency, settings backup and restore (a JSON file with the settings only, never your accounts), the You page, a "Scan a QR code" action on the app's icon, and AuthCtrl as the app for `otpauth://` links (Settings).
 - **English, Dutch, French and German**, following the phone's language.
 
-## Getting started
-
-1. **Choose a password** of at least 8 characters, and turn on fingerprint unlock if your phone has a fingerprint set up. **Write the password down somewhere safe: it can't be recovered.**
-2. **Moving from another app?** On the **Vault** tab, tap **Import from a file** and pick the export of Aegis, 2FAS, andOTP, FreeOTP, FreeOTP+, Bitwarden, Proton Authenticator, Stratum or Ente Auth, or **Scan a Google Authenticator export**. AuthCtrl for Android's backups and exports open here too.
-3. **Adding an account:** tap **+** on the Codes tab, scan the QR code the website shows, check the name and tap **Add account**. Then type the code AuthCtrl shows into the website to finish turning on 2FA there.
-4. **Set up backups:** on the Vault tab, tap **Backup folder** and pick a folder (ideally one that is itself backed up or synced). AuthCtrl writes an encrypted backup there after every change.
-
-Touch and hold an account for copy, edit, favourite, move (or **Reorder by dragging**), reset usage count, QR code and delete. Settings and About are behind the profile picture at the top right of both tabs.
-
-## Security
-
-- **The vault is always encrypted** with AES-256-GCM under a random 256-bit master key, in `~/.local/share/authctrl/vault.json` (readable only by you). The master key is stored only wrapped ("slots", as in Aegis): once by a key made from your password with **scrypt** (N = 2^15, r = 8, p = 1, a random 256-bit salt; the same parameters as Aegis), and, if you turn it on, once by a random key kept in the phone's keyring (gnome-keyring), which AuthCtrl only uses right after fprintd reports a fingerprint match. Adding or removing a fingerprint on the phone turns fingerprint unlock off. Backups and exports only carry the password slot.
-- **Locked means locked:** while AuthCtrl is locked, the master key and your accounts are wiped from memory, and nothing of the app is shown behind the lock screen. Closing the app locks it too.
-- **Wrong passwords:** after 5 tries you wait 30 seconds, doubling up to 15 minutes. Restarting the app or the phone, or changing the clock, doesn't skip the wait.
-- **Forgot your password?** It can't be recovered, by anyone. The lock screen offers to delete the vault and start again. Your backups stay in their folder but need the old password too.
-- **Showing secrets** (an account as a QR code, a plain export) asks for your password or fingerprint again.
-- No secrets are ever written to logs or to the settings file. Usage counts for the "most used" and "recently used" orders are kept next to the vault (account IDs and numbers only), like Aegis keeps them; they're not in backups.
-- The camera is only open while the scanner shows; its frames stay in memory and are never saved. Icon packs are checked before they're unpacked (sizes, number of files, no paths outside the pack's folder), and SVG icons are only drawn when they have no scripts and no links to anything outside the file.
-
 ## Install
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
@@ -77,6 +58,51 @@ sh install.sh
 ```
 
 This installs AuthCtrl for you in `~/.local` (no root). Fingerprint unlock uses the fprintd service (`net.reactivated.Fprint`) when the phone has one: `fprintd`, or on the Fairphone 6 postmarketOS's `fingerprintd`, with a finger set up in the phone's settings. To remove it: `sh install.sh --remove` (your vault stays in `~/.local/share/authctrl`).
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum AuthCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify AuthCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/AuthCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Getting started
+
+1. **Choose a password** of at least 8 characters, and turn on fingerprint unlock if your phone has a fingerprint set up. **Write the password down somewhere safe: it can't be recovered.**
+2. **Moving from another app?** On the **Vault** tab, tap **Import from a file** and pick the export of Aegis, 2FAS, andOTP, FreeOTP, FreeOTP+, Bitwarden, Proton Authenticator, Stratum or Ente Auth, or **Scan a Google Authenticator export**. AuthCtrl for Android's backups and exports open here too.
+3. **Adding an account:** tap **+** on the Codes tab, scan the QR code the website shows, check the name and tap **Add account**. Then type the code AuthCtrl shows into the website to finish turning on 2FA there.
+4. **Set up backups:** on the Vault tab, tap **Backup folder** and pick a folder (ideally one that is itself backed up or synced). AuthCtrl writes an encrypted backup there after every change.
+
+Touch and hold an account for copy, edit, favourite, move (or **Reorder by dragging**), reset usage count, QR code and delete. Settings and About are behind the profile picture at the top right of both tabs.
+
+## Privacy
+
+AuthCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+- **The vault is always encrypted** with AES-256-GCM under a random 256-bit master key, in `~/.local/share/authctrl/vault.json` (readable only by you). The master key is stored only wrapped ("slots", as in Aegis): once by a key made from your password with **scrypt** (N = 2^15, r = 8, p = 1, a random 256-bit salt; the same parameters as Aegis), and, if you turn it on, once by a random key kept in the phone's keyring (gnome-keyring), which AuthCtrl only uses right after fprintd reports a fingerprint match. Adding or removing a fingerprint on the phone turns fingerprint unlock off. Backups and exports only carry the password slot.
+- **Locked means locked:** while AuthCtrl is locked, the master key and your accounts are wiped from memory, and nothing of the app is shown behind the lock screen. Closing the app locks it too.
+- **Wrong passwords:** after 5 tries you wait 30 seconds, doubling up to 15 minutes. Restarting the app or the phone, or changing the clock, doesn't skip the wait.
+- **Forgot your password?** It can't be recovered, by anyone. The lock screen offers to delete the vault and start again. Your backups stay in their folder but need the old password too.
+- **Showing secrets** (an account as a QR code, a plain export) asks for your password or fingerprint again.
+- No secrets are ever written to logs or to the settings file. Usage counts for the "most used" and "recently used" orders are kept next to the vault (account IDs and numbers only), like Aegis keeps them; they're not in backups.
+- The camera is only open while the scanner shows; its frames stay in memory and are never saved. Icon packs are checked before they're unpacked (sizes, number of files, no paths outside the pack's folder), and SVG icons are only drawn when they have no scripts and no links to anything outside the file.
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/AuthCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## Not possible on Phosh
+
+- **Hide in screenshots** and **Hide in recent apps** (both Android settings): Phosh has no way for an app to block screenshots or screen recordings, or to blank its preview in the task switcher, so these settings aren't offered. The lock screen and QR codes can't be kept out of screenshots either.
+- **Confirming "Forgot password?" with the phone's screen lock:** Linux phones have no prompt an app can ask to check the phone's own PIN, so deleting the vault is confirmed in AuthCtrl's own dialog (Android does the same on phones without a screen lock).
+- **Fingerprint unlock tied to the hardware:** Android keeps the fingerprint key in its secure hardware, usable only after a strong biometric match. On Linux the key is kept in the keyring (unlocked with your login) and used after fprintd reports a match; it is turned off when the phone's fingerprints change, as on Android, but it isn't sealed in secure hardware. The password slot is exactly Aegis's either way.
+- **Hiding other apps' floating windows over the lock screen:** Phosh has no floating windows of other apps to hide.
+- **Leave after copying:** AuthCtrl asks Phosh to minimise its window; going back to "the previous app" as Android does isn't something an app can ask for on Phosh.
+- **Widgets, Quick Settings tiles, autofill, cloud sync or anything online:** none, as on Android.
 
 ## Build from source
 
@@ -149,26 +175,6 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum AuthCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify AuthCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/AuthCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
-
-## Licence
+## License
 
 GPL-3.0 (see LICENSE). © VKNXWorks
-
-## Not possible on Phosh
-
-- **Hide in screenshots** and **Hide in recent apps** (both Android settings): Phosh has no way for an app to block screenshots or screen recordings, or to blank its preview in the task switcher, so these settings aren't offered. The lock screen and QR codes can't be kept out of screenshots either.
-- **Confirming "Forgot password?" with the phone's screen lock:** Linux phones have no prompt an app can ask to check the phone's own PIN, so deleting the vault is confirmed in AuthCtrl's own dialog (Android does the same on phones without a screen lock).
-- **Fingerprint unlock tied to the hardware:** Android keeps the fingerprint key in its secure hardware, usable only after a strong biometric match. On Linux the key is kept in the keyring (unlocked with your login) and used after fprintd reports a match; it is turned off when the phone's fingerprints change, as on Android, but it isn't sealed in secure hardware. The password slot is exactly Aegis's either way.
-- **Hiding other apps' floating windows over the lock screen:** Phosh has no floating windows of other apps to hide.
-- **Leave after copying:** AuthCtrl asks Phosh to minimise its window; going back to "the previous app" as Android does isn't something an app can ask for on Phosh.
-- **Widgets, Quick Settings tiles, autofill, cloud sync or anything online:** none, as on Android.

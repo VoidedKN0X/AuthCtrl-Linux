@@ -1,0 +1,29 @@
+# Changelog
+
+What changed in each release of AuthCtrl for Linux, newest first. Every release on the [Releases page](https://github.com/VoidedKN0X/AuthCtrl-Linux/releases) has the same notes, with the download and its SHA-256.
+
+This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
+
+## v1.0.5 (2026-12-21)
+
+The QR scanner always uses the main back camera (it sometimes opened the wide-angle one).
+
+## v1.0.4 (2026-12-18)
+
+AuthCtrl now locks whenever the phone's screen locks or the phone goes to sleep, and a faulty camera driver can no longer make the QR scanner read outside its picture. Messages appear above the tab bar.
+
+## v1.0.3 (2026-12-16)
+
+Final review on a real phone: layout and text fixes (labels no longer cut off, in all four languages), lower idle CPU use where found, and screenshots for GNOME Software. Details in the commits.
+
+## v1.0.2 (2026-12-15)
+
+The floating tab bar sits lower: 12 px above the bottom edge instead of higher up, with lists, mini player, buttons and toasts moved along.
+
+## v1.0.1 (2026-12-15)
+
+Fixes from a security review and testing on a real phone: the app lock checks one PIN at a time (also for Enter on a keyboard), plus app-specific fixes listed in the commits.
+
+## v1.0.0 (2026-12-15)
+
+First release.
