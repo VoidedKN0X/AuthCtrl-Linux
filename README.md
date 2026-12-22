@@ -116,6 +116,10 @@ See DEVELOPMENT.md. In short: cross-compiled on a PC for aarch64 musl (`scripts/
 - QR codes are read by [rqrr](https://github.com/WanzenBug/rqrr) (MIT/Apache-2.0) and drawn by [Project Nayuki's QR code generator](https://github.com/nayuki/QR-Code-generator) (MIT). The camera is reached through libcamera with the same small bridge as CameraCtrl.
 - Argon2id and BLAKE2b (for Proton Authenticator's and Stratum's encrypted exports) are written from RFC 9106 and RFC 7693, as in the Android app.
 
+## Support the project
+
+AuthCtrl is free and open source. If it's useful to you, you can support development on [GitHub Sponsors](https://github.com/sponsors/VoidedKN0X). Bugs and ideas are welcome in the [issue tracker](https://github.com/VoidedKN0X/AuthCtrl-Linux/issues). Starring the repo helps too.
+
 ## The Ctrl series
 
 Native apps for self-hosted services and everyday tools, all with the same design. Most of them exist for Android and for Linux phones (postmarketOS / Phosh). The Android apps install from their Releases page or the [CtrlF-Droid](https://github.com/VoidedKN0X/CtrlF-Droid) F-Droid repo, the Linux apps with apk from the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk).
