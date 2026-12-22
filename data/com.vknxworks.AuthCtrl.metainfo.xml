@@ -65,6 +65,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.8" date="2026-12-22">
+      <description>
+        <p>Importing a list of links showed the start of every line that couldn't be read, and that could include the account's secret. The list now gives only the line's number and the reason, in your phone's language.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.8</url>
+    </release>
     <release version="1.0.7" date="2026-12-22">
       <description>
         <p>The Codes page is drawn once a second instead of twice while it counts down. Errors from adding an icon pack say what is wrong in plain words, without technical codes.</p>
