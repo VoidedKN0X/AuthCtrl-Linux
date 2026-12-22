@@ -65,6 +65,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.7" date="2026-12-22">
+      <description>
+        <p>The Codes page is drawn once a second instead of twice while it counts down. Errors from adding an icon pack say what is wrong in plain words, without technical codes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.7</url>
+    </release>
     <release version="1.0.6" date="2026-12-22">
       <description>
         <p>"Forgot password?" now also asks for the phone's own password before the vault is deleted, so someone who merely holds your unlocked phone can't wipe your codes. Tapping the tab you are on scrolls back to the top.</p>

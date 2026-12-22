@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.7 (2026-12-22)
+
+The Codes page is drawn once a second instead of twice while it counts down. Errors from adding an icon pack say what is wrong in plain words, without technical codes.
+
 ## v1.0.6 (2026-12-22)
 
 "Forgot password?" now also asks for the phone's own password before the vault is deleted, so someone who merely holds your unlocked phone can't wipe your codes. Tapping the tab you are on scrolls back to the top.
