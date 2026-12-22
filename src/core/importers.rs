@@ -211,7 +211,7 @@ fn two_fas_entries(services: &[J], groups: &[(String, Group)]) -> ImportResult {
                 None | Some("TOTP") => OtpInfo::full(OtpType::Totp, secret, algo, digits, otp.opt_int("period").unwrap_or(30), 0, None),
                 Some("HOTP") => OtpInfo::full(OtpType::Hotp, secret, algo, digits, 30, otp.opt_long("counter").unwrap_or(0), None),
                 Some("STEAM") => OtpInfo::full(OtpType::Steam, secret, algo, digits, otp.opt_int("period").unwrap_or(30), 0, None),
-                Some(t) => return Err(FormatError::new(format!("Unsupported code type {t}"))),
+                Some(_) => return Err(FormatError::new("Unsupported code type")),
             };
             if let Some(p) = info.problem() {
                 return Err(FormatError::new(p));
@@ -224,7 +224,7 @@ fn two_fas_entries(services: &[J], groups: &[(String, Group)]) -> ImportResult {
         })();
         match r {
             Ok(e) => entries.push(e),
-            Err(e) => errors.push(format!("{}: {}", o.opt_str("name").unwrap_or_else(|| "?".into()), e.0)),
+            Err(e) => errors.push(format!("{}: {}", crate::list_name(o.opt_str("name").as_deref()), e.0)),
         }
     }
     let used: Vec<&String> = entries.iter().flat_map(|e| e.groups.iter()).collect();
@@ -271,7 +271,7 @@ fn and_otp_entries(arr: &[J]) -> Result<ImportResult, FormatError> {
                 "hotp" => OtpInfo::full(OtpType::Hotp, secret, algo, digits, 30, o.long("counter")?, None),
                 "totp" => OtpInfo::full(OtpType::Totp, secret, algo, digits, o.int("period")?, 0, None),
                 "steam" => OtpInfo::full(OtpType::Steam, secret, algo, digits, o.opt_int("period").unwrap_or(30), 0, None),
-                _ => return Err(FormatError::new(format!("Unsupported code type {t}"))),
+                _ => return Err(FormatError::new("Unsupported code type")),
             };
             if let Some(p) = info.problem() {
                 return Err(FormatError::new(p));
@@ -298,7 +298,7 @@ fn and_otp_entries(arr: &[J]) -> Result<ImportResult, FormatError> {
                 e.groups = g;
                 entries.push(e);
             }
-            Err(e) => errors.push(format!("{}: {}", o.opt_str("label").unwrap_or_else(|| "?".into()), e.0)),
+            Err(e) => errors.push(format!("{}: {}", crate::list_name(o.opt_str("label").as_deref()), e.0)),
         }
     }
     let groups = tags.groups.into_iter().filter(|g| entries.iter().any(|e| e.groups.contains(&g.uuid))).collect();
@@ -335,6 +335,7 @@ fn and_otp_old(data: &[u8], password: &str) -> Option<ImportResult> {
     and_otp_content(&key, data, 0)
 }
 
+
 fn and_otp_content(key: &[u8], data: &[u8], offset: usize) -> Option<ImportResult> {
     if data.len() < offset + 12 + 16 {
         return None;
@@ -353,12 +354,13 @@ pub fn read_uri_list(text: &str) -> ImportResult {
     let mut errors = Vec::new();
     let (mut google, mut ente) = (false, false);
     let mut tags = GroupsByName::default();
-    for raw in text.lines() {
+    for (number, raw) in text.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let short: String = line.chars().take(40).collect();
+        // Only the line's number: its text would show the secret.
+        let short = format!("Line {}", number + 1);
         if uri::is_migration_uri(line) {
             match migration::parse(line) {
                 Ok(b) => {
@@ -452,7 +454,7 @@ fn free_otp_tokens(format: ImportFormat, tokens: &[JObj], secrets: &[Option<Vec<
         })();
         match r {
             Ok(e) => entries.push(e),
-            Err(e) => errors.push(format!("{}: {}", o.opt_str("issuerExt").or_else(|| o.opt_str("label")).unwrap_or_else(|| "?".into()), e.0)),
+            Err(e) => errors.push(format!("{}: {}", crate::list_name(o.opt_str("issuerExt").or_else(|| o.opt_str("label")).as_deref()), e.0)),
         }
     }
     ImportResult { format, entries, groups: Vec::new(), errors }
@@ -471,7 +473,7 @@ fn free_otp_entry(o: &JObj, secret: Vec<u8>) -> Result<Entry, FormatError> {
     let info = match t.as_str() {
         "totp" => OtpInfo::full(if issuer == "Steam" { OtpType::Steam } else { OtpType::Totp }, secret, algo, digits, o.opt_int("period").unwrap_or(30), 0, None),
         "hotp" => OtpInfo::full(OtpType::Hotp, secret, algo, digits, 30, o.long("counter")?, None),
-        _ => return Err(FormatError::new(format!("Unsupported code type {t}"))),
+        _ => return Err(FormatError::new("Unsupported code type")),
     };
     if let Some(p) = info.problem() {
         return Err(FormatError::new(p));
@@ -523,7 +525,7 @@ pub fn free_otp2(bytes: &[u8]) -> Result<ImportStep, FormatError> {
                         tokens.push(token);
                         secrets.push(Some(s));
                     }
-                    Err(e) => errors.push(format!("{}: {}", token.opt_str("issuerExt").unwrap_or_else(|| "?".into()), e.0)),
+                    Err(e) => errors.push(format!("{}: {}", crate::list_name(token.opt_str("issuerExt").as_deref()), e.0)),
                 }
             }
             let mut r = free_otp_tokens(ImportFormat::FreeOtp, &tokens, &secrets);
@@ -672,7 +674,7 @@ fn bitwarden_rows(rows: Vec<BitwardenRow>) -> ImportResult {
                 e.groups = groups.uuid(r.folder.as_deref()).into_iter().collect();
                 entries.push(e);
             }
-            Err(ex) => errors.push(format!("{}: {}", if r.name.trim().is_empty() { "?" } else { &r.name }, ex.0)),
+            Err(ex) => errors.push(format!("{}: {}", crate::list_name(Some(&r.name)), ex.0)),
         }
     }
     ImportResult { format: ImportFormat::Bitwarden, entries, groups: groups.groups, errors }
@@ -731,7 +733,7 @@ fn proton_entries(obj: &JObj) -> Result<ImportResult, FormatError> {
         })();
         match r {
             Ok(e) => entries.push(e),
-            Err(ex) => errors.push(format!("{}: {}", o.opt_obj("content").and_then(|c| c.opt_str("name")).unwrap_or_else(|| "?".into()), ex.0)),
+            Err(ex) => errors.push(format!("{}: {}", crate::list_name(o.opt_obj("content").and_then(|c| c.opt_str("name")).as_deref()), ex.0)),
         }
     }
     Ok(ImportResult { format: ImportFormat::Proton, entries, groups: Vec::new(), errors })
@@ -831,7 +833,7 @@ pub fn stratum(obj: &JObj) -> Result<ImportResult, FormatError> {
                 3 => OtpInfo::full(OtpType::Motp, hex::decode(&secret_text)?, Algo::Md5, digits, period, 0, pin),
                 4 => OtpInfo::full(OtpType::Steam, base32::decode(&secret_text)?, Algo::Sha1, digits, period, 0, None),
                 5 => OtpInfo::full(OtpType::Yandex, yandex::parse_secret(&base32::decode(&secret_text)?)?, Algo::Sha256, 8, period, 0, pin),
-                _ => return Err(FormatError::new(format!("Unsupported code type {t}"))),
+                _ => return Err(FormatError::new("Unsupported code type")),
             };
             if let Some(p) = info.problem() {
                 return Err(FormatError::new(p));
@@ -850,7 +852,7 @@ pub fn stratum(obj: &JObj) -> Result<ImportResult, FormatError> {
                 e.groups = g;
                 entries.push(e);
             }
-            Err(ex) => errors.push(format!("{}: {}", o.opt_str("Issuer").unwrap_or_else(|| "?".into()), ex.0)),
+            Err(ex) => errors.push(format!("{}: {}", crate::list_name(o.opt_str("Issuer").as_deref()), ex.0)),
         }
     }
     Ok(ImportResult { format: ImportFormat::Stratum, entries, groups: groups.groups, errors })
@@ -1067,5 +1069,37 @@ pub mod serialized_map {
             map.push((k, v));
         }
         Ok(map)
+    }
+}
+
+#[cfg(test)]
+mod unread_line_tests {
+    use super::*;
+
+    /// A line that can't be read must not put its secret on the screen, nor in an account's name.
+    #[test]
+    fn a_failed_line_never_shows_its_secret() {
+        let text = "otpauth://totp/Good:alice?secret=ABCDEFGH\n\n# note\notpauth://totp/Example%20Mail:alice?secret=SECRET1\notpauth://totp/?secret=SECRET1\nSECRET1 alone\notpauth-migration://offline?data=SECRET1\nhttps://example.org/?secret=SECRET1\notpauth://totp?secret=SECRET1/x\notpauth://SECRET1SECRET1/a?secret=ABCDEFGH\notpauth://totp/Name&secret=SECRET1\notpauth://totp/Name&secret=SECRET1?secret=ABCDEFGH\notpauth://totp/a?secret=ABCDEFGH&algorithm=SECRET1SECRET1\n";
+        let Ok(ImportStep::Done(r)) = read(text.as_bytes()) else { panic!("not read as links") };
+        assert_eq!(r.entries.len(), 1);
+        assert_eq!(r.entries[0].name, "alice");
+        let lines: Vec<&str> = r.errors.iter().map(|e| e.split(':').next().unwrap_or("")).collect();
+        assert_eq!(lines, (4..=13).map(|n| format!("Line {n}")).collect::<Vec<_>>());
+        for e in &r.errors {
+            assert!(!e.to_lowercase().contains("secret1"), "{e}");
+        }
+    }
+
+    #[test]
+    fn a_link_pasted_as_a_name_is_not_listed() {
+        for n in [None, Some(""), Some("otpauth://totp/a?secret=SECRET1"), Some("a&secret%3DSECRET1"), Some("offline?data=SECRET1")] {
+            assert_eq!(crate::list_name(n), "?");
+        }
+        assert_eq!(crate::list_name(Some(" Example Mail ")), "Example Mail");
+        // Bitwarden's plain export, with the link in the name and a secret where the type belongs.
+        let file = r#"{"encrypted":false,"folders":[],"items":[{"name":"otpauth://totp/x?secret=SECRET1","login":{"totp":"otpauth://SECRET1/x?secret=ABCDEFGH&algorithm=SECRET1"}}]}"#;
+        let Ok(ImportStep::Done(r)) = read(file.as_bytes()) else { panic!("not read") };
+        assert_eq!((r.entries.len(), r.errors.len()), (0, 1));
+        assert!(!r.errors[0].to_lowercase().contains("secret1"), "{}", r.errors[0]);
     }
 }

@@ -38,7 +38,7 @@ impl OtpType {
 
     pub fn of(id: &str) -> Result<OtpType, FormatError> {
         let l = id.to_lowercase();
-        OtpType::ALL.into_iter().find(|t| t.id() == l).ok_or_else(|| FormatError::new(format!("Unknown code type \"{id}\"")))
+        OtpType::ALL.into_iter().find(|t| t.id() == l).ok_or_else(|| FormatError::new("Unknown code type"))
     }
 }
 
@@ -65,7 +65,7 @@ impl Algo {
     pub fn parse(text: &str) -> Result<Algo, FormatError> {
         let up = text.trim().to_uppercase();
         let t = up.strip_prefix("HMAC").unwrap_or(&up).replace(['-', '_'], "");
-        [Algo::Sha1, Algo::Sha256, Algo::Sha512, Algo::Md5].into_iter().find(|a| a.id() == t).ok_or_else(|| FormatError::new(format!("Unknown hash \"{text}\"")))
+        [Algo::Sha1, Algo::Sha256, Algo::Sha512, Algo::Md5].into_iter().find(|a| a.id() == t).ok_or_else(|| FormatError::new("Unknown hash"))
     }
 }
 

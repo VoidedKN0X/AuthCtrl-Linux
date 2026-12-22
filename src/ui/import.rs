@@ -31,7 +31,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
         let mut text = plural(result.errors.len() as i64, "{n} account couldn't be read:", "{n} accounts couldn't be read:", &[]);
         for e in result.errors.iter().take(5) {
             text.push('\n');
-            text.push_str(e);
+            text.push_str(&crate::i18n::reason(e));
         }
         let card = warning_card(&text, "dialog-error-symbolic");
         card.set_margin_top(8);

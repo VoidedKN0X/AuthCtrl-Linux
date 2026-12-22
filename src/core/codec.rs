@@ -21,7 +21,7 @@ pub mod base32 {
             }
             let up = ch.to_ascii_uppercase();
             let Some(v) = ALPHABET.iter().position(|&a| a as char == up) else {
-                return Err(FormatError::new(format!("Not a Base32 character: '{ch}'")));
+                return Err(FormatError::new("The secret has a character that isn't Base32"));
             };
             buffer = (buffer << 5) | v as u32;
             bits += 5;

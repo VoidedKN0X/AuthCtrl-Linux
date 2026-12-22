@@ -45,6 +45,41 @@ pub fn lookup(s: &str) -> Option<&'static str> {
     table().get(s).copied()
 }
 
+/// The reasons from [crate::core] that carry a value.
+const WITH_VALUE: [&str; 7] = [
+    "Unsupported hash in the transfer: {x}",
+    "Unsupported digits in the transfer: {x}",
+    "Unsupported code type in the transfer: {x}",
+    "Unsupported number of digits: {x}",
+    "A Yandex secret has 16 or 26 bytes, not {x}",
+    "This 2FAS file is from a newer version (schema {x})",
+    "This vault comes from a newer Aegis version ({x})",
+];
+
+/// A text from [crate::core] split into its template and value.
+fn template_of(s: &str) -> Option<(&'static str, &str)> {
+    WITH_VALUE.iter().find_map(|w| {
+        let (a, b) = w.split_once("{x}")?;
+        s.strip_prefix(a)?.strip_suffix(b).map(|x| (*w, x))
+    })
+}
+
+fn known_reason(s: &str) -> Option<String> {
+    lookup(s).map(str::to_string).or_else(|| template_of(s).and_then(|(w, x)| lookup(w).map(|t| t.replace("{x}", x))))
+}
+
+/// Why something couldn't be read (a text from [crate::core]), in the phone's language. In an
+/// import's list the account's name comes first ("Example: Not a hex digit"); it stays as it is.
+pub fn reason(s: &str) -> String {
+    // "Line 3: ...": a line of a text file, named by its number.
+    if let Some((n, rest)) = s.strip_prefix("Line ").and_then(|r| r.split_once(": ")).filter(|(n, _)| n.parse::<usize>().is_ok()) {
+        return format!("{}: {}", f("Line {n}", &[("n", &n)]), reason(rest));
+    }
+    known_reason(s)
+        .or_else(|| s.match_indices(": ").find_map(|(i, _)| known_reason(&s[i + 2..]).map(|r| format!("{}{r}", &s[..i + 2]))))
+        .unwrap_or_else(|| crate::plain::cause(s))
+}
+
 /// A translated sentence with values: `{name}` placeholders, filled by name.
 pub fn f(template: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     let mut out = t(template).to_string();
@@ -159,5 +194,45 @@ mod date_tests {
         assert_eq!(super::format_date(&d, "%A %e %B"), "Monday 14 December");
         assert_eq!(super::format_date(&d, "%x"), "14/12/2026");
         assert_eq!(super::format_date(&d, "100%"), "100%");
+    }
+}
+
+#[cfg(test)]
+mod reason_tests {
+    use super::*;
+
+    #[test]
+    fn values_are_split_off() {
+        assert_eq!(template_of("Unsupported hash in the transfer: 7"), Some(("Unsupported hash in the transfer: {x}", "7")));
+        assert_eq!(template_of("Not a hex digit"), None);
+    }
+
+    /// What the core says is what the tables are asked for, in every language.
+    #[test]
+    fn every_reason_has_its_translations() {
+        use authcore::{codec::base32, migration, otp::Algo, uri};
+        let said = [
+            uri::parse("https://example.org").unwrap_err().0,
+            uri::parse("otpauth://totp/a").unwrap_err().0,
+            uri::parse("otpauth://hotp/a?secret=ABCDEFGH").unwrap_err().0,
+            uri::parse("otpauth://totp/a?secret=ABCDEFGH&digits=x").unwrap_err().0,
+            uri::parse("otpauth://totp/a?secret=ABCDEFGH&digits=99").unwrap_err().0,
+            uri::parse("otpauth://totp/a?secret=ABCDEFGH&period=x").unwrap_err().0,
+            uri::parse("otpauth://totp/a?secret=ABCDEFGH&algorithm=crc").unwrap_err().0,
+            uri::parse("otpauth://push/a?secret=ABCDEFGH").unwrap_err().0,
+            migration::parse("otpauth-migration://offline").err().unwrap().0,
+            base32::decode("A1").unwrap_err().0,
+            Algo::parse("crc").unwrap_err().0,
+        ];
+        for lang in [include_str!("../data/i18n/nl.json"), include_str!("../data/i18n/fr.json"), include_str!("../data/i18n/de.json")] {
+            let map: HashMap<String, String> = authcore::json::parse_object(lang).unwrap().fields.into_iter().filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string()))).collect();
+            for s in &said {
+                let key = template_of(s).map(|(w, _)| w).unwrap_or(s);
+                assert!(map.contains_key(key), "{key}");
+            }
+            for w in WITH_VALUE {
+                assert!(map.get(w).is_some_and(|v| v.contains("{x}")), "{w}");
+            }
+        }
     }
 }

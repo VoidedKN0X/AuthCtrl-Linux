@@ -448,7 +448,7 @@ impl Edit {
         };
         let info = OtpInfo::full(t, secret, algo, digits, p.unwrap_or(30), if t == OtpType::Hotp { n.unwrap_or(0) } else { 0 }, (t == OtpType::Yandex || t == OtpType::Motp).then_some(pin));
         if let Some(problem) = info.problem() {
-            return self.fail(&problem);
+            return self.fail(&crate::i18n::reason(&problem));
         }
         let issuer = self.issuer.text().trim().to_string();
         let name = self.name.text().trim().to_string();

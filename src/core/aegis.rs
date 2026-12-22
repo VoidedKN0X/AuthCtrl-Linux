@@ -291,7 +291,7 @@ pub fn read_db_reporting(db: &JObj) -> Result<(VaultContent, Vec<String>), Forma
             }
             Err(ex) => {
                 let who: Vec<String> = [o.opt_str("issuer"), o.opt_str("name")].into_iter().flatten().filter(|s| !s.trim().is_empty()).collect();
-                let who = if who.is_empty() { "?".to_string() } else { who.join(" / ") };
+                let who = crate::list_name(Some(&who.join(" / ")));
                 errors.push(format!("{who}: {}", ex.0));
             }
         }

@@ -45,7 +45,7 @@ pub fn open_found(w: &Window, text: &str) {
                     w.toast(&f("Part {part} of {count}. Scan the other Google Authenticator codes afterwards", &[("part", &(batch.index + 1)), ("count", &batch.size)]));
                 }
             }
-            Err(e) => w.toast(&f("This code can't be read: {error}", &[("error", &e.0)])),
+            Err(e) => w.toast(&f("This code can't be read: {error}", &[("error", &crate::i18n::reason(&e.0))])),
         }
     } else if uri::is_otp_uri(text) {
         match uri::parse(text) {
@@ -53,7 +53,7 @@ pub fn open_found(w: &Window, text: &str) {
                 w.set_draft(Some(e));
                 w.push(&crate::ui::edit::page(w, None));
             }
-            Err(e) => w.toast(&f("This code can't be read: {error}", &[("error", &e.0)])),
+            Err(e) => w.toast(&f("This code can't be read: {error}", &[("error", &crate::i18n::reason(&e.0))])),
         }
     } else {
         w.toast(t("This QR code isn't for an authenticator app"));

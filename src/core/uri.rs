@@ -27,6 +27,11 @@ pub fn parse(text: &str) -> Result<Entry, FormatError> {
     if scheme != SCHEME && scheme != SCHEME_MOTP {
         return Err(FormatError::new("Not an otpauth link"));
     }
+    // "Name&secret=..." without its "?": the secret would end up in the account's name.
+    // Looked for in the text as it is: a name that really has it is written "%26secret%3D".
+    if text.split('?').next().unwrap_or("").to_lowercase().contains("&secret=") {
+        return Err(FormatError::new("The link is damaged"));
+    }
     let q = &link.query;
     let encoded = q.get("secret").ok_or_else(|| FormatError::new("The link has no secret"))?;
     let mut secret = if scheme == SCHEME_MOTP { hex::decode(encoded)? } else { base32::decode(encoded)? };
@@ -45,7 +50,7 @@ pub fn parse(text: &str) -> Result<Entry, FormatError> {
             "hotp" => OtpType::Hotp,
             "steam" => OtpType::Steam,
             "yaotp" => OtpType::Yandex,
-            _ => return Err(FormatError::new(format!("Unsupported code type \"{host}\""))),
+            _ => return Err(FormatError::new("Unsupported code type")),
         }
     };
     let mut pin = None;
@@ -316,5 +321,12 @@ mod tests {
     fn build_matches_aegis_layout() {
         let e = Entry::new("Mason", "Deno", OtpInfo::full(OtpType::Totp, base32::decode("4SJHB4GSD43FZBAI7C2HLRJGPQ").unwrap(), Algo::Sha1, 6, 30, 0, None));
         assert_eq!("otpauth://totp/Deno:Mason?period=30&digits=6&algorithm=SHA1&secret=4SJHB4GSD43FZBAI7C2HLRJGPQ&issuer=Deno", build(&e));
+    }
+
+    #[test]
+    fn a_name_with_secret_in_it_survives_an_export() {
+        let e = Entry::new("a&secret=b", "Example", OtpInfo::full(OtpType::Totp, vec![1, 2, 3, 4, 5], Algo::Sha1, 6, 30, 0, None));
+        assert_eq!(parse(&build(&e)).unwrap().name, "a&secret=b");
+        assert_eq!(parse("otpauth://totp/Name&secret=ABCDEFGH?secret=ABCDEFGH").err().unwrap().0, "The link is damaged");
     }
 }

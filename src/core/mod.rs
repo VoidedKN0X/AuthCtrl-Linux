@@ -27,6 +27,15 @@ impl FormatError {
     }
 }
 
+/// The name an account that can't be read has in the list of them; "?" without one, or when a whole
+/// link was pasted there (its secret would show).
+pub(crate) fn list_name(name: Option<&str>) -> String {
+    let n = name.unwrap_or("").trim();
+    let l = n.to_lowercase();
+    if n.is_empty() || ["secret=", "secret%3d", "data=", "data%3d", "://"].iter().any(|x| l.contains(x)) { "?".into() } else { n.chars().take(80).collect() }
+}
+
+
 impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)
