@@ -1,6 +1,6 @@
 [package]
 name = "authctrl"
-version = "1.0.8"
+version = "1.0.9"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "AuthCtrl for Linux phones: an offline two-factor authenticator with an encrypted, Aegis-compatible vault (GTK4/libadwaita)"

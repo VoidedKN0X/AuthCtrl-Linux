@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.9 (2026-12-23)
+
+With large text, the choices in Settings (like how often to ask for the password) and the explanations under them are no longer cut off.
+
 ## v1.0.8 (2026-12-22)
 
 importing a list of links showed the start of every line that couldn't be read, and that could include the account's secret. The list now gives only the line's number and the reason, in your phone's language.
