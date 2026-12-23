@@ -91,7 +91,7 @@ pub fn row(icon: Option<&str>, title: &str, subtitle: Option<&str>) -> adw::Acti
     r.set_title_lines(2);
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&esc(s));
-        r.set_subtitle_lines(3);
+        r.set_subtitle_lines(0);
     }
     if let Some(i) = icon {
         r.add_prefix(&tile(i));
@@ -123,7 +123,7 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
     r.set_title_lines(2);
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&esc(s));
-        r.set_subtitle_lines(4);
+        r.set_subtitle_lines(0);
     }
     if let Some(i) = icon {
         r.add_prefix(&tile(i));
@@ -153,7 +153,13 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, icon: Option<&str
     let r = row(icon, title, None);
     let value = gtk::Label::builder().css_classes(["ctrl-meta"]).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(16).build();
     value.set_label(&options.iter().find(|o| o.0 == selected).map(|o| o.1.clone()).unwrap_or_default());
-    r.add_suffix(&value);
+    // A value too long to stand beside the title ("Every two weeks" in German) goes under it, whole.
+    let below = options.iter().any(|o| o.1.chars().count() > 14);
+    if below {
+        r.set_subtitle(&glib::markup_escape_text(&value.label()));
+    } else {
+        r.add_suffix(&value);
+    }
     r.add_suffix(&icon_name_img("go-next-symbolic"));
     r.set_activatable(true);
     let on = Rc::new(on);
@@ -161,13 +167,13 @@ pub fn choice_row<T: Clone + PartialEq + 'static>(title: &str, icon: Option<&str
     let selected = Rc::new(RefCell::new(selected));
     let options = Rc::new(options);
     r.connect_activated(move |row| {
-        let value = value.clone();
+        let (value, row2) = (value.clone(), row.clone());
         let (on, sel) = (on.clone(), selected.clone());
         let cur = sel.borrow().clone();
         choice_dialog(row, &title, options.as_ref().clone(), Some(cur), move |v| {
             sel.replace(v.clone());
             on(v);
-        }, Some(Box::new(move |l: &str| value.set_label(l))));
+        }, Some(Box::new(move |l: &str| if below { row2.set_subtitle(&glib::markup_escape_text(l)) } else { value.set_label(l) })));
     });
     r
 }
