@@ -13,16 +13,46 @@
   </developer>
   <description>
     <p>AuthCtrl is an offline two-factor authenticator: it makes the codes websites ask for when you sign in with two-factor authentication (2FA). Scan the QR code a site shows, and AuthCtrl keeps the account in a vault encrypted with your password, with optional fingerprint unlock.</p>
+    <p xml:lang="nl">AuthCtrl is een offline authenticator voor tweestapsverificatie: het maakt de codes die websites vragen als je met tweestapsverificatie (2FA) inlogt. Scan de QR-code die een site toont, en AuthCtrl bewaart het account in een kluis die met je wachtwoord versleuteld is, desgewenst te openen met je vingerafdruk.</p>
+    <p xml:lang="fr">AuthCtrl est un authentificateur à deux facteurs hors ligne : il génère les codes que les sites demandent lors d'une connexion à deux facteurs (2FA). Scannez le code QR affiché par un site, et AuthCtrl garde le compte dans un coffre chiffré avec votre mot de passe, avec déverrouillage par empreinte si vous le souhaitez.</p>
+    <p xml:lang="de">AuthCtrl ist ein Offline-Authenticator für die Zwei-Faktor-Anmeldung: Es erzeugt die Codes, nach denen Websites bei der Anmeldung mit zwei Faktoren (2FA) fragen. Scanne den QR-Code einer Website, und AuthCtrl bewahrt das Konto in einem mit deinem Passwort verschlüsselten Tresor auf, auf Wunsch mit Fingerabdruck.</p>
     <p>It never goes online, backs up to a folder you choose, and reads and writes the same vault format as Aegis, so you can move between AuthCtrl, Aegis and back. AuthCtrl is an independent app, not affiliated with or endorsed by Aegis Authenticator or Beem Development.</p>
+    <p xml:lang="nl">Het gaat nooit online, maakt back-ups in een map naar keuze en leest en schrijft hetzelfde kluisformaat als Aegis, zodat je tussen AuthCtrl en Aegis heen en weer kunt. AuthCtrl is een onafhankelijke app en is niet verbonden aan of goedgekeurd door Aegis Authenticator of Beem Development.</p>
+    <p xml:lang="fr">Il ne va jamais en ligne, sauvegarde dans un dossier de votre choix, et lit et écrit le même format de coffre qu'Aegis : vous passez donc librement de l'un à l'autre. AuthCtrl est une app indépendante, ni affiliée à Aegis Authenticator ou Beem Development, ni approuvée par eux.</p>
+    <p xml:lang="de">Es geht nie online, sichert in einen Ordner deiner Wahl und liest und schreibt dasselbe Tresorformat wie Aegis, sodass du zwischen AuthCtrl und Aegis hin und her wechseln kannst. AuthCtrl ist eine unabhängige App, weder verbunden mit noch unterstützt von Aegis Authenticator oder Beem Development.</p>
     <ul>
       <li>TOTP, HOTP, Steam Guard, Yandex Key and mOTP codes</li>
+      <li xml:lang="nl">Codes voor TOTP, HOTP, Steam Guard, Yandex Key en mOTP</li>
+      <li xml:lang="fr">Codes TOTP, HOTP, Steam Guard, Yandex Key et mOTP</li>
+      <li xml:lang="de">Codes für TOTP, HOTP, Steam Guard, Yandex Key und mOTP</li>
       <li>A code list with search, groups and favourites</li>
+      <li xml:lang="nl">Een codelijst met zoeken, groepen en favorieten</li>
+      <li xml:lang="fr">Une liste de codes avec recherche, groupes et favoris</li>
+      <li xml:lang="de">Eine Codeliste mit Suche, Gruppen und Favoriten</li>
       <li>Add accounts by scanning a QR code, from a picture, by typing the secret or from an otpauth:// link</li>
+      <li xml:lang="nl">Accounts toevoegen door een QR-code te scannen, uit een afbeelding, door de geheime sleutel te typen of via een otpauth://-link</li>
+      <li xml:lang="fr">Ajout de comptes en scannant un code QR, depuis une image, en tapant le secret ou par un lien otpauth://</li>
+      <li xml:lang="de">Konten hinzufügen per QR-Code, aus einem Bild, durch Eintippen des Geheimnisses oder über einen otpauth://-Link</li>
       <li>Import from Aegis, 2FAS, andOTP, FreeOTP and others</li>
+      <li xml:lang="nl">Importeren uit Aegis, 2FAS, andOTP, FreeOTP en andere</li>
+      <li xml:lang="fr">Import depuis Aegis, 2FAS, andOTP, FreeOTP et d'autres</li>
+      <li xml:lang="de">Import aus Aegis, 2FAS, andOTP, FreeOTP und anderen</li>
       <li>A vault encrypted with AES-256-GCM, unlocked with your password or fingerprint</li>
+      <li xml:lang="nl">Een kluis versleuteld met AES-256-GCM, te openen met je wachtwoord of vingerafdruk</li>
+      <li xml:lang="fr">Un coffre chiffré en AES-256-GCM, ouvert avec votre mot de passe ou votre empreinte</li>
+      <li xml:lang="de">Ein mit AES-256-GCM verschlüsselter Tresor, geöffnet mit Passwort oder Fingerabdruck</li>
       <li>Automatic encrypted backups, and export as an encrypted file or QR codes</li>
+      <li xml:lang="nl">Automatische versleutelde back-ups, en exporteren als versleuteld bestand of QR-codes</li>
+      <li xml:lang="fr">Sauvegardes chiffrées automatiques, et export en fichier chiffré ou en codes QR</li>
+      <li xml:lang="de">Automatische verschlüsselte Sicherungen und Export als verschlüsselte Datei oder QR-Codes</li>
       <li>Copied codes are hidden from clipboard histories and cleared after 30 seconds</li>
+      <li xml:lang="nl">Gekopieerde codes blijven uit klembordgeschiedenissen en worden na 30 seconden gewist</li>
+      <li xml:lang="fr">Les codes copiés restent hors des historiques du presse-papiers et sont effacés après 30 secondes</li>
+      <li xml:lang="de">Kopierte Codes erscheinen nicht im Verlauf der Zwischenablage und werden nach 30 Sekunden gelöscht</li>
       <li>In English, Dutch, French and German</li>
+      <li xml:lang="nl">In het Engels, Nederlands, Frans en Duits</li>
+      <li xml:lang="fr">En anglais, néerlandais, français et allemand</li>
+      <li xml:lang="de">Auf Englisch, Niederländisch, Französisch und Deutsch</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.AuthCtrl.desktop</launchable>

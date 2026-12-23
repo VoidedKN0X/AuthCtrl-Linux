@@ -52,8 +52,8 @@ On the phone:
 
 ```
 sudo apk add gtk4.0 libadwaita gnome-keyring libcamera libcamera-ipa
-tar xzf AuthCtrl-Linux-1.0.0-aarch64-alpine.tar.gz
-cd AuthCtrl-Linux-1.0.0-aarch64-alpine
+tar xzf AuthCtrl-Linux-<version>-aarch64-alpine.tar.gz
+cd AuthCtrl-Linux-<version>-aarch64-alpine
 sh install.sh
 ```
 
