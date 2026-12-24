@@ -20,6 +20,7 @@ pub mod iconpacks;
 pub mod iconpicker;
 pub mod images;
 pub mod import;
+pub mod cover;
 pub mod lock;
 pub mod ring;
 pub mod scan;

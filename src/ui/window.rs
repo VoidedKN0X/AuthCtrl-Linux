@@ -84,7 +84,8 @@ impl Window {
         toasts.set_child(Some(&nav));
         let top = gtk::Overlay::new();
         top.set_child(Some(&toasts));
-        let win = adw::ApplicationWindow::builder().application(app).title("AuthCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&top).build();
+        let win = adw::ApplicationWindow::builder().application(app).title("AuthCtrl").default_width(400).default_height(800).width_request(360).height_request(294).build();
+        crate::ui::cover::install(&win, &top);
         crate::ui::release::watch(&win, &nav);
         let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
         this.0.win.connect_is_active_notify(|w| crate::ui::lock::activity_changed(w.is_active()));
@@ -185,13 +186,14 @@ impl Window {
         } else if vault::is_open() {
             self.show_home();
         } else {
-            self.replace(&[crate::ui::lock::lock_page(self)]);
+            self.cover_with_lock();
         }
     }
 
     /// The vault is open: the tabs, then whatever waited for the unlock.
     pub fn show_home(&self) {
         self.replace(&[crate::ui::home::page(self)]);
+        crate::ui::cover::hide(&self.0.win);
         self.run_links();
     }
 
@@ -227,16 +229,29 @@ impl Window {
         self.0.lock_count.set(self.0.lock_count.get() + 1);
         let mut dialog = self.0.win.visible_dialog();
         while let Some(d) = dialog {
+            // (Hidden first: its closing would go on once the window is back, over the lock.)
+            d.set_visible(false);
             d.force_close();
             dialog = self.0.win.visible_dialog();
         }
         crate::ui::egg::stop(self);
-        self.replace(&[crate::ui::lock::lock_page(self)]);
+        self.cover_with_lock();
     }
 
     /// "Forgot password?": back to the set-up screen.
     pub fn show_setup(&self) {
         self.replace(&[crate::ui::lock::setup_page(self)]);
+        crate::ui::cover::hide(&self.0.win);
+    }
+
+    fn cover_with_lock(&self) {
+        crate::ui::cover::show(&self.0.win, &crate::ui::lock::lock_page(self));
+        self.replace(&[Self::blank()]);
+    }
+
+    /// An empty page under the lock: nothing of the vault is left in the window.
+    fn blank() -> adw::NavigationPage {
+        adw::NavigationPage::builder().title("AuthCtrl").child(&gtk::Box::new(gtk::Orientation::Vertical, 0)).build()
     }
 
     /// Back to the tabs, showing [name] ("codes" or "vault").

@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 pub use crate::data::away::expect_return;
 use crate::data::{away, backups, fprint, prefs, vault};
 use crate::i18n::{f, t};
+use crate::ui::cover;
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
@@ -67,6 +68,9 @@ pub fn activity_changed(active: bool) {
             cancel_timer();
             arm(ms.max(400) + 50); // (a little later, so the time is surely up by the clock)
         }
+        if let Some(w) = Window::current().filter(|_| vault::is_open()) {
+            shield_later(&w);
+        }
     } else {
         cancel_timer();
         RETURNS.with(|r| r.set(r.get() + 1));
@@ -75,7 +79,10 @@ pub fn activity_changed(active: bool) {
         away::here();
         if expired {
             lock_now();
-        } else if !vault::is_open()
+        }
+        unshield();
+        if !expired
+            && !vault::is_open()
             && let Some(w) = Window::current() {
                 offer_fingerprint(&w);
             }
@@ -93,6 +100,44 @@ pub fn watch_phone_lock() {
             }
         });
     });
+}
+
+// ---------------------------------------------------------------------------------------- out of sight
+
+thread_local! {
+    static SHIELD: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
+}
+
+/// Away from AuthCtrl for a second: the window shows only the app's name, so the overview of open apps
+/// shows nothing of the vault. Not a lock. Only where a window fills the screen: with windows side by
+/// side you may be reading a code in one and typing it in the other. (A menu opening is much shorter.)
+fn shield_later(w: &Window) {
+    unshield_timer();
+    if !w.widget().is_maximized() {
+        return;
+    }
+    let id = glib::timeout_add_local_once(std::time::Duration::from_secs(1), || {
+        SHIELD.with(|s| s.borrow_mut().take());
+        let Some(w) = Window::current() else { return };
+        if vault::is_open() && !w.widget().is_active() && !cover::shown(w.widget()) {
+            cover::show(w.widget(), &page(&frame("AuthCtrl").0, "away"));
+        }
+    });
+    SHIELD.with(|s| s.replace(Some(id)));
+}
+
+fn unshield_timer() {
+    if let Some(id) = SHIELD.with(|s| s.borrow_mut().take()) {
+        id.remove();
+    }
+}
+
+/// Back in AuthCtrl: only when it isn't locked (then the lock is what covers it).
+fn unshield() {
+    unshield_timer();
+    if let Some(w) = Window::current().filter(|w| vault::is_open() && cover::shown(w.widget())) {
+        cover::hide(w.widget());
+    }
 }
 
 // ---------------------------------------------------------------------------------------- the frame
@@ -492,15 +537,15 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
 
 /// "Forgot password?": the password can't be recovered, so the only way on is a new, empty vault,
 /// after a confirmation and the phone's own password (polkit, as ClockCtrl does).
-fn forget_everything(w: &Window, anchor: &gtk::Button, _msg: &gtk::Label) {
-    let w = w.clone();
-    confirm(anchor, t("Start over with an empty vault?"), t("Your password can't be recovered: without it nobody, including you, can open the vault. The only way on is to delete the vault with every account in it and start again. Backups in your backup folder stay, but they need the old password too. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything"), true, move || {
-        let w = w.clone();
+fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label) {
+    let (w, msg) = (w.clone(), msg.clone());
+    cover::own(|| confirm(anchor, t("Start over with an empty vault?"), t("Your password can't be recovered: without it nobody, including you, can open the vault. The only way on is to delete the vault with every account in it and start again. Backups in your backup folder stay, but they need the old password too. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything"), true, move || {
+        let (w, msg) = (w.clone(), msg.clone());
         glib::spawn_future_local(async move {
             // The phone's own password first (its polkit prompt), so that someone who merely holds
             // the unlocked phone can't delete the vault.
             if !phone_password().await {
-                w.toast(t("Couldn't show the screen lock prompt"));
+                set_message(&msg, t("Couldn't show the screen lock prompt"), true);
                 return;
             }
             vault::wipe().await;
@@ -510,7 +555,7 @@ fn forget_everything(w: &Window, anchor: &gtk::Button, _msg: &gtk::Label) {
             w.set_draft(None);
             w.show_setup();
         });
-    });
+    }));
 }
 
 /// Asks for the phone's own password with the system's prompt (polkit, `pkexec /bin/true`). True
@@ -584,7 +629,9 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
                 busy.set(false);
                 working.set_visible(false);
                 pw.set_sensitive(true);
-                if good {
+                if good && !vault::is_open() {
+                    // Locked while the password was checked: what was asked for isn't done any more.
+                } else if good {
                     if let Some(d) = d2.upgrade() {
                         d.set_close_response("done");
                         d.force_close();
@@ -622,7 +669,7 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
                 let (d2, ok, wrong) = (d2.clone(), ok.clone(), wrong.clone());
                 glib::spawn_future_local(async move {
                     expect_return();
-                    if vault::check_biometric().await {
+                    if vault::check_biometric().await && vault::is_open() {
                         if let Some(d) = d2.upgrade() {
                             d.set_close_response("done");
                             d.force_close();
