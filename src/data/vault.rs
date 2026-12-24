@@ -32,6 +32,10 @@ pub enum UnlockResult {
     Damaged,
     /// Fingerprint unlock was turned off: the fingers on the phone changed.
     FingersChanged,
+    /// The finger is right, but the phone's keyring didn't answer, so its key can't be used now.
+    NoKeyring,
+    /// The finger is right, but the keyring no longer has the key behind it.
+    KeyGone,
 }
 
 #[derive(Default)]
@@ -319,7 +323,7 @@ pub async fn enable_biometric(fingers: String) -> bool {
     let Some(master) = STATE.with(|s| s.borrow().master.clone()) else { return false };
     let slot = gio::spawn_blocking(move || -> Option<Slot> {
         super::keys::delete(super::keys::BIOMETRIC);
-        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, true)?);
+        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, true).ok()??);
         let (wrapped, params) = aegis::seal(k.as_slice(), &master);
         Some(Slot { slot_type: aegis::SLOT_BIOMETRIC, uuid: new_uuid(), key: wrapped, key_params: params, scrypt: None, repaired: true, is_backup: false })
     })
@@ -388,15 +392,17 @@ pub async fn unlock_with_biometric() -> UnlockResult {
     let Some(file) = read_file() else { return UnlockResult::Damaged };
     let f2 = file.clone();
     let r = gio::spawn_blocking(move || {
-        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, false)?);
-        let master = open_bio_slot(&f2, &k)?;
+        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, false).map_err(|_| UnlockResult::NoKeyring)?.ok_or(UnlockResult::KeyGone)?);
+        let master = open_bio_slot(&f2, &k).ok_or(UnlockResult::KeyGone)?;
         let content = aegis::decrypt(&f2, &master).ok();
-        Some((master, content))
+        Ok((master, content))
     })
     .await
-    .ok()
-    .flatten();
-    let Some((master, content)) = r else { return UnlockResult::Wrong };
+    .unwrap_or(Err(UnlockResult::Wrong));
+    let (master, content) = match r {
+        Ok(r) => r,
+        Err(e) => return e,
+    };
     let Some(content) = content else { return UnlockResult::Damaged };
     open(&file, master, content);
     update_meta(|m| m.failed = 0);
@@ -410,7 +416,7 @@ pub async fn check_biometric() -> bool {
     }
     let Some(file) = read_file() else { return false };
     let master = gio::spawn_blocking(move || {
-        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, false)?);
+        let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, false).ok()??);
         open_bio_slot(&file, &k)
     })
     .await

@@ -401,7 +401,8 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
         move |r: vault::UnlockResult| match r {
             vault::UnlockResult::Ok => unlocked(&w),
             vault::UnlockResult::Wrong => set_message(&msg, t("Wrong password"), true),
-            vault::UnlockResult::LockedOut => {}
+            // (The last two are only for the fingerprint.)
+            vault::UnlockResult::LockedOut | vault::UnlockResult::NoKeyring | vault::UnlockResult::KeyGone => {}
             vault::UnlockResult::Damaged => set_message(&msg, t("The vault file can't be read. It may be damaged."), true),
             vault::UnlockResult::FingersChanged => set_message(&msg, t("A fingerprint was added to the phone, so fingerprint unlock was turned off. Use your password, then turn it on again in Settings."), true),
         }
@@ -470,6 +471,8 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
                 checking.set_visible(false);
                 let Some(m) = msg.upgrade() else { return };
                 match r {
+                    vault::UnlockResult::NoKeyring => set_message(&m, t("Your finger is right, but this phone's keyring isn't answering. Try again, or use your password."), true),
+                    vault::UnlockResult::KeyGone => set_message(&m, t("Your finger is right, but the key behind it is gone from this phone's keyring. Use your password, then turn fingerprint unlock off and on in Settings."), true),
                     vault::UnlockResult::Wrong => set_message(&m, t("Couldn't unlock with your fingerprint. Use your password."), true),
                     other => opened(other),
                 }
