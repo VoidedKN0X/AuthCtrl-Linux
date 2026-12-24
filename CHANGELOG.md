@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-24)
+
+Security: while AuthCtrl is locked, open menus and windows are hidden too, and when you switch to another app its window shows only its name.
+
 ## v1.0.11 (2026-12-24)
 
 With the app lock on, opening a menu or drop-down no longer locks the app. The dialogs for changing the password, confirming it's you and opening an encrypted import file now stay open and say what is wrong. With the phone on its side the tabs at the bottom are visible again and long dialogs scroll. Text fields have a name for screen readers.
