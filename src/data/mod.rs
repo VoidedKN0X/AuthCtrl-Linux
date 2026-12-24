@@ -2,6 +2,7 @@
 //! What AuthCtrl keeps on the phone: the settings, the encrypted vault, usage counts, icon packs,
 //! the fingerprint key in the keyring, and the automatic backups.
 
+pub mod away;
 pub mod backups;
 pub mod fprint;
 pub mod iconstore;

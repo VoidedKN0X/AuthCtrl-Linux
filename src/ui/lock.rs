@@ -11,15 +11,13 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 use zeroize::Zeroizing;
 
-use crate::data::{backups, fprint, prefs, vault};
+pub use crate::data::away::expect_return;
+use crate::data::{away, backups, fprint, prefs, vault};
 use crate::i18n::{f, t};
 use crate::ui::widgets::*;
 use crate::ui::window::Window;
 
 thread_local! {
-    static AWAY_SINCE: Cell<i64> = const { Cell::new(0) };
-    static EXPECT_AT: Cell<i64> = const { Cell::new(0) };
-    static EXEMPT: Cell<bool> = const { Cell::new(false) };
     static TIMER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
     /// Goes up every time you come back to the app, so the lock screen offers the fingerprint again.
     static RETURNS: Cell<u32> = const { Cell::new(0) };
@@ -27,12 +25,6 @@ thread_local! {
 
 /// A trip away of at most this long that the app started itself (file picker, browser) doesn't lock.
 const EXEMPT_TRIP_MAX: i64 = 5 * 60_000;
-
-/// The app itself opens something else (file picker, browser, the keyring's prompt): that trip
-/// doesn't count as leaving, unless you stay away long.
-pub fn expect_return() {
-    EXPECT_AT.with(|e| e.set(crate::data::boot_ms()));
-}
 
 fn cancel_timer() {
     if let Some(id) = TIMER.with(|t| t.borrow_mut().take()) {
@@ -46,53 +38,44 @@ fn lock_now() {
     }
 }
 
+/// "Lock again" in milliseconds; None: only when AuthCtrl restarts.
+fn timeout_ms() -> Option<i64> {
+    let ms = prefs::get().lock_timeout.millis();
+    (ms >= 0).then_some(ms)
+}
+
+/// Locks when the time away is up. A trip the app started itself gets its five minutes first.
+fn arm(ms: i64) {
+    let id = glib::timeout_add_local_once(std::time::Duration::from_millis(ms as u64), move || {
+        TIMER.with(|t| t.borrow_mut().take());
+        if away::must_lock(timeout_ms()) {
+            lock_now();
+        } else if Window::current().is_some_and(|w| !w.widget().is_active()) && ms < EXEMPT_TRIP_MAX {
+            arm(EXEMPT_TRIP_MAX + 1_000);
+        }
+    });
+    TIMER.with(|t| t.replace(Some(id)));
+}
+
 /// The window gained or lost focus: you left AuthCtrl or came back (onBackground/onForeground).
 pub fn activity_changed(active: bool) {
-    let now = crate::data::boot_ms();
-    let timeout = prefs::get().lock_timeout.millis();
     if !active {
-        if AWAY_SINCE.with(|a| a.get()) > 0 {
-            return;
+        away::left();
+        if let (true, Some(ms)) = (vault::is_open(), timeout_ms()) {
+            // "As soon as you leave": the key goes while the app is in the background, as soon as it's
+            // sure that this isn't a menu opening (data/away.rs).
+            cancel_timer();
+            arm(ms.max(400) + 50); // (a little later, so the time is surely up by the clock)
         }
-        AWAY_SINCE.with(|a| a.set(now));
-        // Only right after the app opened something itself; leaving later still counts.
-        let expect = EXPECT_AT.with(|e| e.replace(0));
-        let exempt = expect > 0 && now - expect < 5_000;
-        EXEMPT.with(|e| e.set(exempt));
-        if !vault::is_open() || timeout < 0 {
-            return;
-        }
-        if timeout == 0 && !exempt {
-            // "As soon as you leave": the key is gone while the app is in the background.
-            lock_now();
-            return;
-        }
-        let limit = if exempt { timeout.max(EXEMPT_TRIP_MAX) } else { timeout };
-        cancel_timer();
-        let id = glib::timeout_add_local_once(std::time::Duration::from_millis(limit as u64), || {
-            TIMER.with(|t| t.borrow_mut().take());
-            if Window::current().is_some_and(|w| !w.widget().is_active()) {
-                lock_now();
-            }
-        });
-        TIMER.with(|t| t.replace(Some(id)));
     } else {
         cancel_timer();
-        let since = AWAY_SINCE.with(|a| a.replace(0));
-        let exempt = EXEMPT.with(|e| e.replace(false));
-        EXPECT_AT.with(|e| e.set(0));
-        if since > 0 {
-            RETURNS.with(|r| r.set(r.get() + 1));
-        }
+        RETURNS.with(|r| r.set(r.get() + 1));
         // Timers don't run while the phone sleeps: check the time away on the way back too.
-        if vault::is_open() && since > 0 && timeout >= 0 {
-            let limit = if exempt { timeout.max(EXEMPT_TRIP_MAX) } else { timeout };
-            if now - since >= limit {
-                lock_now();
-                return;
-            }
-        }
-        if !vault::is_open()
+        let expired = vault::is_open() && away::must_lock(timeout_ms());
+        away::here();
+        if expired {
+            lock_now();
+        } else if !vault::is_open()
             && let Some(w) = Window::current() {
                 offer_fingerprint(&w);
             }
@@ -277,7 +260,7 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
 
 /// After unlocking (or making the vault): the tabs, and the daily backup if one is due.
 fn unlocked(w: &Window) {
-    AWAY_SINCE.with(|a| a.set(0));
+    away::here();
     w.show_home();
     backups::on_unlocked();
 }
@@ -565,21 +548,18 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
     working.set_visible(false);
     b.append(&working);
     d.set_extra_child(Some(&b));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Confirm"))]);
-    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("ok"));
+    let confirm = dialog_buttons(&d, &b, t("Confirm"));
     d.set_close_response("cancel");
-    d.set_response_enabled("ok", false);
     // The dialog checks the password itself and only closes once it's right.
     d.set_prefer_wide_layout(false);
     let on_confirmed: Rc<dyn Fn()> = Rc::new(on_confirmed);
     let on_cancel: Rc<dyn Fn()> = Rc::new(on_cancel);
     let busy = Rc::new(Cell::new(false));
     {
-        let (d2, wrong) = (d.downgrade(), wrong.downgrade());
+        let (confirm, wrong) = (confirm.downgrade(), wrong.downgrade());
         pw.connect_changed(move |e| {
-            if let Some(d) = d2.upgrade() {
-                d.set_response_enabled("ok", !e.text().is_empty());
+            if let Some(c) = confirm.upgrade() {
+                c.set_sensitive(!e.text().is_empty());
             }
             if let Some(w) = wrong.upgrade() {
                 w.set_visible(false);
@@ -587,8 +567,10 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
         });
     }
     let check: Rc<dyn Fn()> = {
-        let (d2, pw, wrong, working, busy, ok) = (d.downgrade(), pw.clone(), wrong.clone(), working.clone(), busy.clone(), on_confirmed.clone());
+        let (d2, pw, wrong, working, busy, ok) = (d.downgrade(), pw.downgrade(), wrong.clone(), working.clone(), busy.clone(), on_confirmed.clone());
         Rc::new(move || {
+            // Weak: the field keeps this closure, and must be freed (with what was typed) with the dialog.
+            let Some(pw) = pw.upgrade() else { return };
             if busy.get() || pw.text().is_empty() {
                 return;
             }
@@ -624,17 +606,8 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
     }
     {
         let (cancel, check) = (on_cancel.clone(), check.clone());
-        d.connect_response(None, move |d, r| match r {
-            "ok" => {
-                // Stay open until the password is checked.
-                d.set_can_close(false);
-                check();
-                let d = d.clone();
-                glib::idle_add_local_once(move || d.set_can_close(true));
-            }
-            "cancel" => cancel(),
-            _ => {}
-        });
+        confirm.connect_clicked(move |_| check());
+        d.connect_response(Some("cancel"), move |_, _| cancel());
     }
     d.set_follows_content_size(true);
     if vault::biometric_enabled() {
@@ -684,16 +657,12 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
     working.set_visible(false);
     b.append(&working);
     d.set_extra_child(Some(&b));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Save"))]);
-    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("ok"));
-    d.set_close_response("cancel");
-    d.set_response_enabled("ok", false);
+    let ok = dialog_buttons(&d, &b, t("Save"));
     let enable = {
-        let (d, cur, new, err) = (d.downgrade(), cur.downgrade(), new.downgrade(), err.downgrade());
+        let (ok, cur, new, err) = (ok.downgrade(), cur.downgrade(), new.downgrade(), err.downgrade());
         move || {
-            if let (Some(d), Some(c), Some(n)) = (d.upgrade(), cur.upgrade(), new.upgrade()) {
-                d.set_response_enabled("ok", !c.text().is_empty() && !n.text().is_empty());
+            if let (Some(ok), Some(c), Some(n)) = (ok.upgrade(), cur.upgrade(), new.upgrade()) {
+                ok.set_sensitive(!c.text().is_empty() && !n.text().is_empty());
             }
             if let Some(e) = err.upgrade() {
                 e.set_visible(false);
@@ -718,42 +687,38 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
                 r.grab_focus();
             }
         });
-        let d2 = d.downgrade();
+        let ok = ok.downgrade();
         rep.connect_activate(move |_| {
-            if let Some(d) = d2.upgrade() {
-                d.emit_by_name::<()>("response", &[&"ok"]);
+            if let Some(ok) = ok.upgrade() {
+                ok.emit_clicked();
             }
         });
     }
     let busy = Rc::new(Cell::new(false));
-    d.connect_response(None, move |d, r| {
-        if r != "ok" || busy.get() {
+    let weak = d.downgrade();
+    ok.connect_clicked(move |_| {
+        let Some(d) = weak.upgrade() else { return };
+        if busy.get() {
             return;
         }
-        d.set_can_close(false);
         let show = |m: &str| {
             err.set_label(m);
             err.set_visible(true);
         };
         let next = Zeroizing::new(new.text().to_string());
-        let reopen = |d: &adw::AlertDialog| {
-            let d = d.clone();
-            glib::idle_add_local_once(move || d.set_can_close(true));
-        };
         if next.chars().count() < vault::PASSWORD_MIN {
             show(&f("The password needs at least {n} characters", &[("n", &vault::PASSWORD_MIN)]));
-            reopen(d);
             return;
         }
         if next.as_str() != rep.text().as_str() {
             show(t("The two passwords aren't the same"));
-            reopen(d);
             return;
         }
         busy.set(true);
+        d.set_can_close(false);
         working.set_visible(true);
         let old = Zeroizing::new(cur.text().to_string());
-        let (d, err, working, busy) = (d.clone(), err.clone(), working.clone(), busy.clone());
+        let (d, err, working, busy) = (d, err.clone(), working.clone(), busy.clone());
         glib::spawn_future_local(async move {
             let ok = vault::check_password(old).await;
             if !ok {

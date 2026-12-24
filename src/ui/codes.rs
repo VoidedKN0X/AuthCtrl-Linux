@@ -175,7 +175,10 @@ pub fn view(w: &Window) -> gtk::Widget {
     let pages = gtk::Stack::builder().vexpand(true).build();
     pages.add_named(&scrolled, Some("list"));
     let empty_holder = vbox(0);
-    pages.add_named(&empty_holder, Some("empty"));
+    // Scrolls: otherwise this page, even hidden, makes the window taller than the phone on its side, and
+    // the tabs fall off below.
+    let empty_scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&empty_holder).build();
+    pages.add_named(&empty_scroll, Some("empty"));
     root.append(&pages);
 
     let c = Rc::new(Codes {

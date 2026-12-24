@@ -293,6 +293,26 @@ pub fn confirm(parent: &impl IsA<gtk::Widget>, title: &str, body: &str, action: 
     d
 }
 
+/// The buttons of a dialog that checks something first. An AlertDialog closes the moment one of its own
+/// responses is tapped, so what is wrong could never be said in it; these keep it open. Returns the
+/// button that goes on (off until the fields are filled); Cancel gives the dialog's close response.
+pub fn dialog_buttons(d: &adw::AlertDialog, body: &gtk::Box, action: &str) -> gtk::Button {
+    let ok = gtk::Button::builder().label(action).css_classes(["suggested-action"]).sensitive(false).build();
+    let cancel = gtk::Button::with_label(t("Cancel"));
+    let weak = d.downgrade();
+    cancel.connect_clicked(move |_| {
+        if let Some(d) = weak.upgrade() {
+            d.close();
+        }
+    });
+    let b = vbox(10);
+    b.set_margin_top(8);
+    b.append(&ok);
+    b.append(&cancel);
+    body.append(&b);
+    ok
+}
+
 /// An information dialog with one button.
 pub fn info(parent: &impl IsA<gtk::Widget>, title: &str, body: &str) {
     let d = adw::AlertDialog::new(Some(title), Some(body));
@@ -333,6 +353,8 @@ pub fn password_entry(placeholder: &str) -> gtk::PasswordEntry {
 
 /// A labelled field (CtrlTextField): a caption above, an optional hint below.
 pub fn field(caption: &str, entry: &impl IsA<gtk::Widget>, hint: Option<&str>) -> gtk::Box {
+    // The caption is the field's name for a screen reader too.
+    entry.upcast_ref::<gtk::Widget>().update_property(&[gtk::accessible::Property::Label(caption)]);
     let b = vbox(6);
     b.append(&label(caption, &["field-caption"]));
     b.append(entry);

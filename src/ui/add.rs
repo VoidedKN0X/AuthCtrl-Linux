@@ -189,16 +189,12 @@ pub fn ask_file_password(w: &Window, format: ImportFormat, decrypt: importers::D
     working.set_visible(false);
     b.append(&working);
     d.set_extra_child(Some(&b));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Open"))]);
-    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("ok"));
-    d.set_close_response("cancel");
-    d.set_response_enabled("ok", false);
+    let open = dialog_buttons(&d, &b, t("Open"));
     {
-        let (d2, wrong) = (d.downgrade(), wrong.downgrade());
+        let (open, wrong) = (open.downgrade(), wrong.downgrade());
         pw.connect_changed(move |e| {
-            if let Some(d) = d2.upgrade() {
-                d.set_response_enabled("ok", !e.text().is_empty());
+            if let Some(o) = open.upgrade() {
+                o.set_sensitive(!e.text().is_empty());
             }
             if let Some(w) = wrong.upgrade() {
                 w.set_visible(false);
@@ -206,40 +202,35 @@ pub fn ask_file_password(w: &Window, format: ImportFormat, decrypt: importers::D
         });
     }
     {
-        let d2 = d.downgrade();
+        let open = open.downgrade();
         pw.connect_activate(move |_| {
-            if let Some(d) = d2.upgrade() {
-                d.emit_by_name::<()>("response", &[&"ok"]);
+            if let Some(o) = open.upgrade() {
+                o.emit_clicked();
             }
         });
     }
     let busy = Rc::new(std::cell::Cell::new(false));
     let w2 = w.clone();
-    d.connect_response(None, move |d, r| {
-        if r != "ok" {
+    let weak = d.downgrade();
+    open.connect_clicked(move |open| {
+        let Some(d) = weak.upgrade() else { return };
+        if busy.get() || pw.text().is_empty() {
             return;
         }
         d.set_can_close(false);
-        if busy.get() || pw.text().is_empty() {
-            let d = d.clone();
-            glib::idle_add_local_once(move || d.set_can_close(true));
-            return;
-        }
         busy.set(true);
         working.set_visible(true);
         pw.set_sensitive(false);
-        d.set_response_enabled("ok", false);
-        d.set_response_enabled("cancel", false);
+        open.set_sensitive(false);
         let p = Zeroizing::new(pw.text().to_string());
         let dec = decrypt.clone();
-        let (d, pw, wrong, working, busy, done, failed, w2) = (d.clone(), pw.clone(), wrong.clone(), working.clone(), busy.clone(), done.clone(), failed.clone(), w2.clone());
+        let (d, open, pw, wrong, working, busy, done, failed, w2) = (d, open.clone(), pw.clone(), wrong.clone(), working.clone(), busy.clone(), done.clone(), failed.clone(), w2.clone());
         glib::spawn_future_local(async move {
             let r = gio::spawn_blocking(move || dec(&p)).await;
             busy.set(false);
             working.set_visible(false);
             pw.set_sensitive(true);
-            d.set_response_enabled("ok", true);
-            d.set_response_enabled("cancel", true);
+            open.set_sensitive(true);
             d.set_can_close(true);
             match r {
                 Ok(Ok(res)) => {

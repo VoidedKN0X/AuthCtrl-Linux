@@ -90,6 +90,7 @@ pub fn page(w: &Window, uuid: Option<String>) -> adw::NavigationPage {
     let secret = gtk::PasswordEntry::builder().show_peek_icon(true).css_classes(["card"]).build();
     let secret_box = vbox(6);
     let secret_caption = caption(t("Secret key (Base32)"));
+    secret.update_property(&[gtk::accessible::Property::Label(t("Secret key (Base32)"))]);
     secret_box.append(&secret_caption);
     secret_box.append(&secret);
     col.append(&secret_box);
@@ -312,7 +313,9 @@ impl Edit {
 
     fn show_type(&self) {
         let t = self.otp_type.get();
-        self.secret_caption.set_label(if t == OtpType::Motp { crate::i18n::t("Secret key (hex)") } else { crate::i18n::t("Secret key (Base32)") });
+        let name = if t == OtpType::Motp { crate::i18n::t("Secret key (hex)") } else { crate::i18n::t("Secret key (Base32)") };
+        self.secret_caption.set_label(name);
+        self.secret.update_property(&[gtk::accessible::Property::Label(name)]);
         self.pin_box.set_visible(t == OtpType::Yandex || t == OtpType::Motp);
         self.advanced.set_visible(matches!(t, OtpType::Totp | OtpType::Hotp | OtpType::Steam));
         self.algo_box.set_visible(t != OtpType::Steam);
