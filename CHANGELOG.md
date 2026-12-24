@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.11 (2026-12-24)
+
+With the app lock on, opening a menu or drop-down no longer locks the app. The dialogs for changing the password, confirming it's you and opening an encrypted import file now stay open and say what is wrong. With the phone on its side the tabs at the bottom are visible again and long dialogs scroll. Text fields have a name for screen readers.
+
 ## v1.0.10 (2026-12-24)
 
 When a fingerprint is right but the phone's keyring doesn't answer, or no longer has the key behind it, the lock screen now says so instead of "Couldn't unlock with your fingerprint". Your password always works. A new fingerprint key is only used once it is safely stored.
