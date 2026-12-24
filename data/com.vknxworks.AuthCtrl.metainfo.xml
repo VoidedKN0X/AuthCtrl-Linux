@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.10" date="2026-12-24">
+      <description>
+        <p>When a fingerprint is right but the phone's keyring doesn't answer, or no longer has the key behind it, the lock screen now says so instead of "Couldn't unlock with your fingerprint". Your password always works. A new fingerprint key is only used once it is safely stored.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.10</url>
+    </release>
     <release version="1.0.9" date="2026-12-23">
       <description>
         <p>With large text, the choices in Settings (like how often to ask for the password) and the explanations under them are no longer cut off.</p>

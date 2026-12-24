@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.10 (2026-12-24)
+
+When a fingerprint is right but the phone's keyring doesn't answer, or no longer has the key behind it, the lock screen now says so instead of "Couldn't unlock with your fingerprint". Your password always works. A new fingerprint key is only used once it is safely stored.
+
 ## v1.0.9 (2026-12-23)
 
 With large text, the choices in Settings (like how often to ask for the password) and the explanations under them are no longer cut off.
