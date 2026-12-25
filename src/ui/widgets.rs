@@ -132,7 +132,7 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
         if r.widget_name() == "quiet" {
             return;
         }
-        crate::app::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        crate::app::haptic(if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
         on(r.is_active());
     });
     r

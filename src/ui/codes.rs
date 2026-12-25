@@ -613,7 +613,7 @@ impl Codes {
                     return;
                 }
                 if prefs::get().haptics {
-                    crate::app::haptic("button-pressed");
+                    crate::app::haptic(crate::haptic::FIRM);
                 }
                 let c2 = c.clone();
                 let uuid = uuid.clone();
@@ -910,7 +910,7 @@ impl Codes {
         crate::ui::clip::copy(&code, p.clipboard_clear.millis());
         usage::used(&e.uuid);
         if p.haptics {
-            crate::app::haptic("button-pressed");
+            crate::app::haptic(crate::haptic::FIRM);
         }
         self.w.toast(t("Code copied"));
         if p.minimize_on_copy {
@@ -1035,7 +1035,7 @@ impl Codes {
         let start_y = g.widget().and_then(|h| h.compute_point(&self.list, &gtk::graphene::Point::new(0.0, y as f32))).map(|p| p.y() as f64).unwrap_or(0.0);
         card.add_css_class("dragging");
         if prefs::get().haptics {
-            crate::app::haptic("button-pressed");
+            crate::app::haptic(crate::haptic::FIRM);
         }
         self.drag.replace(Some(Drag { uuid: uuid.to_string(), start_index: i, start_y }));
     }

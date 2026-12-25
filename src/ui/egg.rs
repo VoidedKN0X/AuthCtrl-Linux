@@ -109,7 +109,7 @@ fn rand(seed: &mut u64) -> f32 {
 
 pub fn fire(w: &Window, text: Option<&str>, kind: Kind) {
     stop(w);
-    crate::app::haptic("button-pressed");
+    crate::app::haptic(crate::haptic::FIRM);
     let total_ms: u64 = if kind == Kind::Matrix { 3400 } else { 2800 };
     let fade_at = if kind == Kind::Matrix { 2.8 } else { 2.2 };
     let area: EggArea = glib::Object::new();

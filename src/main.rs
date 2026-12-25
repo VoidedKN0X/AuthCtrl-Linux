@@ -23,6 +23,7 @@ mod plain;
 mod app;
 mod camera;
 mod data;
+mod haptic;
 mod i18n;
 mod theme;
 mod ui;
