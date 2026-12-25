@@ -290,13 +290,27 @@ pub fn get() -> Rc<Prefs> {
     if let Some(p) = CURRENT.with(|c| c.borrow().clone()) {
         return p;
     }
-    let p = match super::kept::read(&path()) {
-        super::kept::Read::Good(o) => Prefs::read(&o, Prefs::default()),
-        _ => Prefs::default(),
-    };
+    let (p, new) = from_file(super::kept::read(&path()), &super::config_dir());
+    if new {
+        // At once: without a file, the next start would show the codes again.
+        save(&p);
+    }
     let p = Rc::new(p);
     CURRENT.with(|c| c.replace(Some(p.clone())));
     p
+}
+
+/// The settings of what was read, and whether they have to be saved. What hides something counts as on when it can't be
+/// read; locking is at its strictest by default.
+fn from_file(r: super::kept::Read, dir: &std::path::Path) -> (Prefs, bool) {
+    use super::kept::Read;
+    match r {
+        Read::Good(o) => (Prefs::read(&o, Prefs::default()), false),
+        // (With a copy kept, a full phone or a kill came between that copy and the new file.)
+        Read::Missing if !super::kept::may_have_copy(dir, "settings.json") => (Prefs::default(), false),
+        Read::Missing | Read::Damaged => (Prefs { tap_to_reveal: true, ..Prefs::default() }, true),
+        Read::Untouchable => (Prefs { tap_to_reveal: true, ..Prefs::default() }, false),
+    }
 }
 
 fn save(p: &Prefs) {
@@ -346,4 +360,38 @@ pub fn import(text: &str) -> Result<Rc<Prefs>, String> {
     p.last_backup_failed = cur.last_backup_failed;
     p.unbacked_changes = cur.unbacked_changes;
     Ok(update(|x| *x = p))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::kept::{self, Read};
+    use super::*;
+
+    #[test]
+    fn codes_are_hidden_when_the_settings_cant_be_read() {
+        let d = kept::tests::dir("prefs");
+        let (p, new) = from_file(Read::Damaged, &d);
+        assert!(p.tap_to_reveal && new);
+        assert!(p.lock_timeout == LockTimeout::Immediately && p.lock_on_screen_off);
+        // What is saved then says the same at the next start.
+        let (again, new) = from_file(Read::Good(p.to_json(true)), &d);
+        assert!(again == p && !new);
+        let (p, new) = from_file(Read::Untouchable, &d);
+        assert!(p.tap_to_reveal && !new);
+        assert!(!from_file(Read::Good(Prefs::default().to_json(true)), &d).0.tap_to_reveal);
+
+        // No file: a first start, unless a copy was kept or the folder can't be looked into.
+        let first = (Prefs::default(), false);
+        assert!(from_file(Read::Missing, &d.join("not-there")) == first && from_file(Read::Missing, &d) == first);
+        kept::tests::mode(&d, 0o300);
+        let (p, new) = from_file(Read::Missing, &d);
+        kept::tests::mode(&d, 0o700);
+        assert!(p.tap_to_reveal && new);
+        std::fs::write(d.join("settings.json"), "{\"th").unwrap();
+        assert!(matches!(kept::read(&d.join("settings.json")), Read::Damaged));
+        let (p, new) = from_file(kept::read(&d.join("settings.json")), &d);
+        assert!(p.tap_to_reveal && new);
+        assert!(kept::forget(&d, "settings.json") && from_file(Read::Missing, &d) == first);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

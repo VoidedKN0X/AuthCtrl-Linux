@@ -206,7 +206,7 @@ impl Window {
         let notes = [config_dir(), data_dir()].iter().filter(|d| kept::take_notice(d)).count();
         let mut lines = vec![];
         if kept::has_copy(&config_dir(), "settings.json") {
-            lines.push(t("Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups."));
+            lines.push(t("Settings: some are back to how they were at first, and codes are hidden until you tap them. Check when AuthCtrl locks, and the automatic backups."));
         }
         if kept::has_copy(&data_dir(), "usage.json") {
             lines.push(t("How often each code was used: that starts counting again."));

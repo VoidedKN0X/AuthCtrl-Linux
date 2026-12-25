@@ -1,5 +1,5 @@
 {
-"Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups.": "Réglages : certains sont revenus à leur état initial. Vérifiez quand AuthCtrl se verrouille, et les sauvegardes automatiques.",
+"Settings: some are back to how they were at first, and codes are hidden until you tap them. Check when AuthCtrl locks, and the automatic backups.": "Réglages : certains sont revenus à leur état initial, et les codes sont masqués jusqu'à ce que vous les touchiez. Vérifiez quand AuthCtrl se verrouille, et les sauvegardes automatiques.",
 "How often each code was used: that starts counting again.": "Le nombre d'utilisations de chaque code : le compte repart de zéro.",
 "Fingerprint unlock: turn it on again if you used it.": "Déverrouillage par empreinte : réactivez-le si vous l'utilisiez.",
 "What couldn't be read was not deleted. Your accounts are all there.": "Ce qui n'a pas pu être lu n'a pas été supprimé. Vos comptes sont tous là.",

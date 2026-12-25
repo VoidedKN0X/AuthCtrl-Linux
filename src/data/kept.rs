@@ -85,6 +85,11 @@ pub fn has_copy(dir: &Path, file: &str) -> bool {
     copies(dir, file).is_ok_and(|v| !v.is_empty())
 }
 
+/// Whether a copy of [file] is kept in [dir], or can't be ruled out.
+pub fn may_have_copy(dir: &Path, file: &str) -> bool {
+    copies(dir, file).map_or(true, |v| !v.is_empty())
+}
+
 fn copies(dir: &Path, file: &str) -> std::io::Result<Vec<PathBuf>> {
     let list = match std::fs::read_dir(dir) {
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(vec![]),
@@ -112,11 +117,11 @@ pub fn forget(dir: &Path, file: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
 
-    fn dir(name: &str) -> PathBuf {
+    pub fn dir(name: &str) -> PathBuf {
         unsafe extern "C" {
             fn setfsuid(uid: u32) -> i32;
         }
@@ -127,7 +132,7 @@ mod tests {
         d
     }
 
-    fn mode(d: &Path, m: u32) {
+    pub fn mode(d: &Path, m: u32) {
         std::fs::set_permissions(d, std::fs::Permissions::from_mode(m)).unwrap();
     }
 
