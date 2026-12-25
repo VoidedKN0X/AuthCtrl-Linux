@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-25)
+
+The QR scanner's camera could stay on while the scanner was covered by another app or by the lock. It now goes off, and comes back on when you return. Nothing was saved or shown. Tried with a made-up picture instead of the phone's camera.
+
 ## v1.0.12 (2026-12-24)
 
 Security: while AuthCtrl is locked, open menus and windows are hidden too, and when you switch to another app its window shows only its name.

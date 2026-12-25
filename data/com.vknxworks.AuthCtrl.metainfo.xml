@@ -95,9 +95,15 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.13" date="2026-12-25">
+      <description>
+        <p>The QR scanner's camera could stay on while the scanner was covered by another app or by the lock. It now goes off, and comes back on when you return. Nothing was saved or shown. Tried with a made-up picture instead of the phone's camera.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.13</url>
+    </release>
     <release version="1.0.12" date="2026-12-24">
       <description>
-        <p>Security: while AuthCtrl is locked, open menus and windows are hidden too, and when you switch to another app its window shows only its name.</p>
+        <p>The lock covers open windows and questions too; away from AuthCtrl its window shows only its name.</p>
       </description>
       <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.12</url>
     </release>
