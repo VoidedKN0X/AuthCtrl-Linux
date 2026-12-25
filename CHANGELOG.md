@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-25)
+
+Settings that can't be read are kept as a copy and told once; until you change it, codes are then hidden until you tap them, and AuthCtrl locks as soon as you leave. Security: when the count of wrong passwords can't be read, or can't be saved, the next wrong password means a wait at once. Your accounts aren't touched by any of this, and a vault file that can't be reached is never taken for no vault. "Forgot password?" says so when something couldn't be deleted. That last part and the unreachable vault were only tested automatically. Not tried: the fingerprint and the camera.
+
 ## v1.0.13 (2026-12-25)
 
 The QR scanner's camera could stay on while the scanner was covered by another app or by the lock. It now goes off, and comes back on when you return. Nothing was saved or shown. Tried with a made-up picture instead of the phone's camera.
