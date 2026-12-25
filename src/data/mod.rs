@@ -6,6 +6,7 @@ pub mod away;
 pub mod backups;
 pub mod fprint;
 pub mod iconstore;
+pub mod kept;
 pub mod keys;
 pub mod prefs;
 pub mod usage;

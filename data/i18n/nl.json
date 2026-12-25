@@ -1,4 +1,10 @@
 {
+"Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups.": "Instellingen: sommige staan weer zoals in het begin. Kijk na wanneer AuthCtrl vergrendelt, en de automatische back-ups.",
+"How often each code was used: that starts counting again.": "Hoe vaak elke code gebruikt is: dat telt opnieuw vanaf nul.",
+"Fingerprint unlock: turn it on again if you used it.": "Ontgrendelen met vingerafdruk: zet het weer aan als je het gebruikte.",
+"What couldn't be read was not deleted. Your accounts are all there.": "Wat niet gelezen kon worden, is niet gewist. Je accounts zijn er allemaal.",
+"Something saved couldn't be read": "Iets dat bewaard was, kon niet gelezen worden",
+"Not everything could be deleted. Try again.": "Niet alles kon gewist worden. Probeer het opnieuw.",
 "Your finger is right, but this phone's keyring isn't answering. Try again, or use your password.": "Je vinger klopt, maar de sleutelbos van deze telefoon antwoordt niet. Probeer opnieuw of gebruik je wachtwoord.",
 "Your finger is right, but the key behind it is gone from this phone's keyring. Use your password, then turn fingerprint unlock off and on in Settings.": "Je vinger klopt, maar de sleutel erachter is weg uit de sleutelbos van deze telefoon. Gebruik je wachtwoord en zet ontgrendelen met vingerafdruk daarna uit en aan in Instellingen.",
 "1 minute": "1 minuut",

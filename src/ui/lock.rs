@@ -548,7 +548,11 @@ fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label) {
                 set_message(&msg, t("Couldn't show the screen lock prompt"), true);
                 return;
             }
-            vault::wipe().await;
+            if !vault::wipe().await {
+                set_message(&msg, t("Not everything could be deleted. Try again."), true);
+                return;
+            }
+            // (What is left of these holds no accounts: only how AuthCtrl looks, and counts.)
             prefs::reset();
             crate::data::usage::clear();
             w.set_pending_import(None);

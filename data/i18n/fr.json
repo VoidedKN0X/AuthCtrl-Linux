@@ -1,4 +1,10 @@
 {
+"Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups.": "Réglages : certains sont revenus à leur état initial. Vérifiez quand AuthCtrl se verrouille, et les sauvegardes automatiques.",
+"How often each code was used: that starts counting again.": "Le nombre d'utilisations de chaque code : le compte repart de zéro.",
+"Fingerprint unlock: turn it on again if you used it.": "Déverrouillage par empreinte : réactivez-le si vous l'utilisiez.",
+"What couldn't be read was not deleted. Your accounts are all there.": "Ce qui n'a pas pu être lu n'a pas été supprimé. Vos comptes sont tous là.",
+"Something saved couldn't be read": "Quelque chose d'enregistré n'a pas pu être lu",
+"Not everything could be deleted. Try again.": "Tout n'a pas pu être supprimé. Réessayez.",
 "Your finger is right, but this phone's keyring isn't answering. Try again, or use your password.": "Votre doigt est reconnu, mais le trousseau de clés de ce téléphone ne répond pas. Réessayez ou utilisez votre mot de passe.",
 "Your finger is right, but the key behind it is gone from this phone's keyring. Use your password, then turn fingerprint unlock off and on in Settings.": "Votre doigt est reconnu, mais la clé associée a disparu du trousseau de ce téléphone. Utilisez votre mot de passe, puis désactivez et réactivez le déverrouillage par empreinte dans les paramètres.",
 "1 minute": "1 minute",

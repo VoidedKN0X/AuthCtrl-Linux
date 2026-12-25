@@ -1,4 +1,10 @@
 {
+"Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups.": "Instellingen: sommige staan weer zoals in het begin. Kijk na wanneer AuthCtrl vergrendelt, en de automatische back-ups.",
+"How often each code was used: that starts counting again.": "Hoe vaak elke code gebruikt is: dat telt opnieuw vanaf nul.",
+"Fingerprint unlock: turn it on again if you used it.": "Ontgrendelen met vingerafdruk: zet het weer aan als je het gebruikte.",
+"What couldn't be read was not deleted. Your accounts are all there.": "Wat niet gelezen kon worden, is niet gewist. Je accounts zijn er allemaal.",
+"Something saved couldn't be read": "Iets dat bewaard was, kon niet gelezen worden",
+"Not everything could be deleted. Try again.": "Niet alles kon gewist worden. Probeer het opnieuw.",
  "Adding or removing a fingerprint on the phone turns it off": "Een vingerafdruk toevoegen aan of verwijderen van je telefoon zet dit uit",
  "AuthCtrl can't open the camera. You can add the account from a picture or by hand.": "AuthCtrl kan de camera niet openen. Je kan de account toevoegen uit een afbeelding of handmatig.",
  "AuthCtrl {version} · VKNXWorks": "AuthCtrl {version} · VKNXWorks",

@@ -11,12 +11,13 @@
 //! - Wrong passwords: after 5 tries a wait of 30 seconds, doubling up to 15 minutes; it survives
 //!   restarts of the app and of the phone, and changing the clock.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::gio;
 use zeroize::Zeroizing;
 
+use super::kept;
 use authcore::aegis::{self, Slot, VaultFile};
 use authcore::json::{self, J, JObj};
 use authcore::otp::{VaultContent, new_uuid};
@@ -53,9 +54,10 @@ pub fn file_path() -> std::path::PathBuf {
     super::data_dir().join("vault.json")
 }
 
-/// A vault has been made (the first-run set-up is done).
+/// A vault has been made (the first-run set-up is done). One that can't be seen is there too: nothing new is made
+/// in its place.
 pub fn exists() -> bool {
-    file_path().exists()
+    !kept::gone(&file_path())
 }
 
 /// The master key is in memory: the vault is open.
@@ -98,8 +100,32 @@ fn meta_path() -> std::path::PathBuf {
     super::data_dir().join("vault-state.json")
 }
 
+thread_local! {
+    /// As last saved, or as it should have been saved: on a full phone wrong passwords still count.
+    static META: RefCell<Option<Meta>> = const { RefCell::new(None) };
+    /// The last change of it is only in memory.
+    static UNSAVED: Cell<bool> = const { Cell::new(false) };
+}
+
 pub fn meta() -> Meta {
-    let Some(o) = std::fs::read_to_string(meta_path()).ok().and_then(|t| json::parse_object(&t).ok()) else { return Meta::default() };
+    if let Some(m) = META.with(|m| m.borrow().clone()) {
+        return m;
+    }
+    let m = match kept::read(&meta_path()) {
+        kept::Read::Good(o) => read_meta(&o),
+        r => lost_meta(matches!(r, kept::Read::Missing) && !exists()),
+    };
+    META.with(|c| c.replace(Some(m.clone())));
+    m
+}
+
+/// Every vault has had this file since it was made. Without it nobody knows how many wrong passwords there were:
+/// the next one means a wait at once.
+fn lost_meta(no_vault: bool) -> Meta {
+    Meta { failed: if no_vault { 0 } else { MAX_TRIES - 1 }, ..Default::default() }
+}
+
+fn read_meta(o: &JObj) -> Meta {
     Meta {
         bio: o.opt_bool("biometric").unwrap_or(false),
         bio_fingers: o.opt_str("biometric_fingers").unwrap_or_default(),
@@ -112,6 +138,7 @@ pub fn meta() -> Meta {
 }
 
 fn save_meta(m: &Meta) {
+    META.with(|c| c.replace(Some(m.clone())));
     let o = JObj::new()
         .with("biometric", m.bio)
         .with("biometric_fingers", m.bio_fingers.as_str())
@@ -120,7 +147,8 @@ fn save_meta(m: &Meta) {
         .with("lockout_remaining", m.lockout_remaining)
         .with("lockout_base_elapsed", m.lockout_base)
         .with("lockout_boot", m.lockout_boot.as_str());
-    let _ = super::write_private(&meta_path(), json::write(&J::Obj(o), 2).as_bytes());
+    let saved = kept::save(&meta_path(), json::write(&J::Obj(o), 2).as_bytes());
+    UNSAVED.with(|u| u.set(!saved));
 }
 
 fn update_meta(f: impl FnOnce(&mut Meta)) -> Meta {
@@ -183,8 +211,11 @@ fn start_lockout(ms: i64) {
 
 // ---------------------------------------------------------------- set-up and password
 
-/// Makes a new, empty vault protected by [password] (slow: scrypt runs on a worker thread).
+/// Makes a new, empty vault protected by [password] (slow: scrypt runs on a worker thread). Never over another one.
 pub async fn create(password: Zeroizing<String>) -> Result<(), ()> {
+    if exists() {
+        return Err(());
+    }
     close();
     gio::spawn_blocking(|| super::keys::delete(super::keys::BIOMETRIC)).await.map_err(|_| ())?;
     let made = gio::spawn_blocking(move || -> Option<(Zeroizing<Vec<u8>>, Slot)> {
@@ -196,7 +227,7 @@ pub async fn create(password: Zeroizing<String>) -> Result<(), ()> {
     .await
     .map_err(|_| ())?;
     let (key, slot) = made.ok_or(())?;
-    let _ = std::fs::remove_file(meta_path());
+    save_meta(&Meta::default());
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         s.master = Some(key);
@@ -239,10 +270,11 @@ pub async fn unlock_with_password(password: Zeroizing<String>) -> UnlockResult {
 }
 
 /// After a wrong password (the [fails]th in a row): from the fifth on, a wait of 30 seconds,
-/// doubling every five tries up to 15 minutes.
+/// doubling every five tries up to 15 minutes. A try that couldn't be written down (a full phone) means a wait at
+/// once: closing the app would forget it.
 fn wrong_password(fails: i64) {
-    if fails >= MAX_TRIES {
-        let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
+    if fails >= MAX_TRIES || UNSAVED.with(|u| u.get()) {
+        let shift = ((fails - MAX_TRIES).max(0) / MAX_TRIES).min(5);
         start_lockout((30_000i64 << shift).min(900_000));
     }
 }
@@ -487,12 +519,15 @@ pub fn close() {
     crate::ui::window::changed(crate::ui::window::Changed::Vault);
 }
 
-/// "Forgot password": deletes the vault, its key and everything about it. There is no way back.
-pub async fn wipe() {
+/// "Forgot password": deletes the vault, its key and everything about it. There is no way back. False: something is
+/// still there. As long as the vault is, everything else stays too, and the password still opens it.
+pub async fn wipe() -> bool {
     close();
+    if !(kept::remove(&file_path().with_extension("tmp")) && kept::remove(&file_path())) {
+        return false;
+    }
     STATE.with(|s| s.borrow_mut().slots.clear());
     let _ = gio::spawn_blocking(|| super::keys::delete(super::keys::BIOMETRIC)).await;
-    let _ = std::fs::remove_file(file_path());
-    let _ = std::fs::remove_file(file_path().with_extension("tmp"));
-    let _ = std::fs::remove_file(meta_path());
+    META.with(|m| m.replace(None));
+    kept::forget(&super::data_dir(), "vault-state.json")
 }

@@ -290,7 +290,10 @@ pub fn get() -> Rc<Prefs> {
     if let Some(p) = CURRENT.with(|c| c.borrow().clone()) {
         return p;
     }
-    let p = std::fs::read_to_string(path()).ok().and_then(|t| json::parse_object(&t).ok()).map(|o| Prefs::read(&o, Prefs::default())).unwrap_or_default();
+    let p = match super::kept::read(&path()) {
+        super::kept::Read::Good(o) => Prefs::read(&o, Prefs::default()),
+        _ => Prefs::default(),
+    };
     let p = Rc::new(p);
     CURRENT.with(|c| c.replace(Some(p.clone())));
     p
@@ -299,7 +302,7 @@ pub fn get() -> Rc<Prefs> {
 fn save(p: &Prefs) {
     let text = json::write(&J::Obj(p.to_json(true)), 2);
     // If the phone's storage fails, the change stays in memory only, as on Android.
-    let _ = super::write_private(&path(), text.as_bytes());
+    super::kept::save(&path(), text.as_bytes());
 }
 
 /// Changes the settings and saves them; screens showing them hear about it.
@@ -313,11 +316,12 @@ pub fn update(f: impl FnOnce(&mut Prefs)) -> Rc<Prefs> {
     p
 }
 
-/// Back to the defaults (after the vault was reset).
-pub fn reset() {
-    let _ = std::fs::remove_file(path());
+/// Back to the defaults (after the vault was reset). False: something of what they were is still there.
+pub fn reset() -> bool {
+    let all = super::kept::forget(&super::config_dir(), "settings.json");
     CURRENT.with(|c| c.replace(None));
     crate::ui::window::changed(crate::ui::window::Changed::Prefs);
+    all
 }
 
 /// Settings backup: the settings as JSON (not the backup folder or backup state, never the vault).

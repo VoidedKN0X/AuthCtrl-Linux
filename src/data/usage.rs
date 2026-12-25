@@ -22,6 +22,10 @@ fn path() -> std::path::PathBuf {
     super::data_dir().join("usage.json")
 }
 
+fn kept(r: super::kept::Read) -> Option<JObj> {
+    if let super::kept::Read::Good(o) = r { Some(o) } else { None }
+}
+
 fn read_map(o: Option<&JObj>) -> HashMap<String, i64> {
     o.map(|o| o.fields.iter().filter_map(|(k, v)| v.as_i64().map(|n| (k.clone(), n))).collect()).unwrap_or_default()
 }
@@ -30,7 +34,7 @@ pub fn get() -> Usage {
     if let Some(u) = CURRENT.with(|c| c.borrow().clone()) {
         return u;
     }
-    let u = std::fs::read_to_string(path()).ok().and_then(|t| json::parse_object(&t).ok()).map(|o| Usage { counts: read_map(o.opt_obj("counts")), last_used: read_map(o.opt_obj("last_used")) }).unwrap_or_default();
+    let u = kept(super::kept::read(&path())).map(|o| Usage { counts: read_map(o.opt_obj("counts")), last_used: read_map(o.opt_obj("last_used")) }).unwrap_or_default();
     CURRENT.with(|c| c.replace(Some(u.clone())));
     u
 }
@@ -42,7 +46,7 @@ fn save(u: Usage) {
         J::Obj(JObj { fields: keys.into_iter().map(|k| (k.clone(), J::from(m[k]))).collect() })
     };
     let o = JObj::new().with("counts", map(&u.counts)).with("last_used", map(&u.last_used));
-    let _ = super::write_private(&path(), json::write(&J::Obj(o), 0).as_bytes());
+    super::kept::save(&path(), json::write(&J::Obj(o), 0).as_bytes());
     CURRENT.with(|c| c.replace(Some(u)));
     crate::ui::window::changed(crate::ui::window::Changed::Usage);
 }
@@ -73,7 +77,8 @@ pub fn keep_only(uuids: &[&str]) {
     }
 }
 
-pub fn clear() {
-    let _ = std::fs::remove_file(path());
+/// False: something of it is still there.
+pub fn clear() -> bool {
     CURRENT.with(|c| c.replace(Some(Usage::default())));
+    super::kept::forget(&super::data_dir(), "usage.json")
 }

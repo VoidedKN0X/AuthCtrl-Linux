@@ -141,7 +141,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the screen,
         // too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(3);
@@ -194,7 +194,33 @@ impl Window {
     pub fn show_home(&self) {
         self.replace(&[crate::ui::home::page(self)]);
         crate::ui::cover::hide(&self.0.win);
+        self.tell_unreadable();
         self.run_links();
+    }
+
+    /// Says once what of AuthCtrl's own files couldn't be read.
+    fn tell_unreadable(&self) {
+        use crate::data::{config_dir, data_dir, kept};
+        use crate::i18n::t;
+        // (Every folder's note is taken, also after the first.)
+        let notes = [config_dir(), data_dir()].iter().filter(|d| kept::take_notice(d)).count();
+        let mut lines = vec![];
+        if kept::has_copy(&config_dir(), "settings.json") {
+            lines.push(t("Settings: some are back to how they were at first. Check when AuthCtrl locks, and the automatic backups."));
+        }
+        if kept::has_copy(&data_dir(), "usage.json") {
+            lines.push(t("How often each code was used: that starts counting again."));
+        }
+        if kept::has_copy(&data_dir(), "vault-state.json") {
+            lines.push(t("Fingerprint unlock: turn it on again if you used it."));
+        }
+        if notes == 0 || lines.is_empty() {
+            return;
+        }
+        lines.push(t("What couldn't be read was not deleted. Your accounts are all there."));
+        let d = adw::AlertDialog::new(Some(t("Something saved couldn't be read")), Some(&lines.join("\n\n")));
+        d.add_response("ok", t("OK"));
+        d.present(Some(&self.0.win));
     }
 
     /// A link to show once unlocked (now if unlocked).
