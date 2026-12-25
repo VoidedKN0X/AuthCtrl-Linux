@@ -21,6 +21,7 @@ pub mod iconpicker;
 pub mod images;
 pub mod import;
 pub mod cover;
+pub mod in_front;
 pub mod lock;
 pub mod ring;
 pub mod scan;

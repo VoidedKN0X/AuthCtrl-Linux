@@ -140,6 +140,8 @@ extern "C" fn trampoline(user: *mut c_void, main: *const CImage, _raw: *const CI
 pub struct Session {
     p: *mut CSession,
     user: *mut Handler,
+    /// Set in a test with a made-up picture instead of the camera; false ends it.
+    test: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Degrees clockwise to turn the frames upright.
     pub rotation: i32,
 }
@@ -166,12 +168,40 @@ impl Session {
             8 => 270,
             _ => 0,
         };
-        Ok(Session { p, user, rotation })
+        Ok(Session { p, user, test: None, rotation })
+    }
+}
+
+impl Session {
+    /// For checking the scanner without a camera (`AUTHCTRL_TEST_CAMERA`, test builds only): grey frames of a
+    /// moving bar, ten a second. The phone's camera isn't opened.
+    #[cfg(feature = "testhooks")]
+    pub fn made_up(mut handler: Handler) -> Session {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let on = std::sync::Arc::new(AtomicBool::new(true));
+        let run = on.clone();
+        eprintln!("TEST camera: on");
+        std::thread::spawn(move || {
+            let (w, h) = (640usize, 480usize);
+            let mut n = 0usize;
+            while run.load(Ordering::Relaxed) {
+                let px: Vec<u8> = (0..w * h).flat_map(|i| if (i % w).abs_diff(n * 16 % w) < 20 { [230u8, 230, 230, 255] } else { [70u8, 70, 70, 255] }).collect();
+                handler(&Frame { data: &px, width: w as u32, height: h as u32, stride: (w * 4) as u32 });
+                n += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            eprintln!("TEST camera: off after {n} frames");
+        });
+        Session { p: std::ptr::null_mut(), user: std::ptr::null_mut(), test: Some(on), rotation: 0 }
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
+        if let Some(on) = &self.test {
+            on.store(false, std::sync::atomic::Ordering::Relaxed);
+            return;
+        }
         // SAFETY: ccam_close stops the camera; no callback runs after it returns.
         unsafe {
             ccam_close(self.p);

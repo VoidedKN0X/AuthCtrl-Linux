@@ -135,54 +135,82 @@ pub fn open(w: &Window) {
 
     let (tx, rx) = async_channel::bounded::<Msg>(2);
     let session: std::rc::Rc<RefCell<Option<camera::Session>>> = Default::default();
-    let stop = Arc::new(AtomicBool::new(false));
-    // Open the camera on a worker thread (libcamera takes a moment to start).
+    // One flag for each time the camera is opened: true ends that time.
+    let stop: std::rc::Rc<RefCell<Arc<AtomicBool>>> = std::rc::Rc::new(RefCell::new(Arc::new(AtomicBool::new(true))));
+    let halt = {
+        let (session, stop) = (session.clone(), stop.clone());
+        move || {
+            stop.borrow().store(true, Ordering::Relaxed);
+            // Closing the camera waits for libcamera: on a worker thread.
+            if let Some(s) = session.borrow_mut().take() {
+                std::thread::spawn(move || drop(s));
+            }
+        }
+    };
+    // The camera runs only while the scanner is in front of you: not behind another app or the app lock.
     {
-        let (session, stop, tx, vf, prompt) = (session.clone(), stop.clone(), tx.clone(), vf.downgrade(), prompt.downgrade());
-        let closed = stop.clone();
-        glib::spawn_future_local(async move {
-            let opened = gio::spawn_blocking(move || -> Result<camera::Session, String> {
-                let id = camera::back_camera().ok_or_else(|| "no camera".to_string())?;
-                let n = AtomicU32::new(0);
-                let found = AtomicBool::new(false);
-                let handler: camera::Handler = Box::new(move |f| {
-                    if stop.load(Ordering::Relaxed) || found.load(Ordering::Relaxed) {
-                        return;
+        let (session, tx, vf_weak, prompt, halt) = (session.clone(), tx.clone(), vf.downgrade(), prompt.downgrade(), halt.clone());
+        crate::ui::in_front::watch(&vf, move |on| {
+            if !on {
+                halt();
+                return;
+            }
+            let stop = {
+                let new = Arc::new(AtomicBool::new(false));
+                stop.replace(new.clone());
+                new
+            };
+            let (session, tx, vf, prompt) = (session.clone(), tx.clone(), vf_weak.clone(), prompt.clone());
+            // Open the camera on a worker thread (libcamera takes a moment to start).
+            let closed = stop.clone();
+            glib::spawn_future_local(async move {
+                let opened = gio::spawn_blocking(move || -> Result<camera::Session, String> {
+                    let n = AtomicU32::new(0);
+                    let found = AtomicBool::new(false);
+                    let handler: camera::Handler = Box::new(move |f| {
+                        if stop.load(Ordering::Relaxed) || found.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        let i = n.fetch_add(1, Ordering::Relaxed);
+                        if i.is_multiple_of(2) {
+                            let (px, w, h) = small(f, 640);
+                            let _ = tx.try_send(Msg::Frame(px, w, h));
+                        }
+                        // Every third frame is read for a code (the others keep the picture moving).
+                        if i.is_multiple_of(3) {
+                            let (l, w, h) = luma(f, 960);
+                            if let Some(text) = authcore::qr::decode_luma(&l, w, h) {
+                                found.store(true, Ordering::Relaxed);
+                                let _ = tx.try_send(Msg::Found(text));
+                            }
+                        }
+                    });
+                    #[cfg(feature = "testhooks")]
+                    if crate::hook!("AUTHCTRL_TEST_CAMERA").is_ok() {
+                        return Ok(camera::Session::made_up(handler));
                     }
-                    let i = n.fetch_add(1, Ordering::Relaxed);
-                    if i.is_multiple_of(2) {
-                        let (px, w, h) = small(f, 640);
-                        let _ = tx.try_send(Msg::Frame(px, w, h));
-                    }
-                    // Every third frame is read for a code (the others keep the picture moving).
-                    if i.is_multiple_of(3) {
-                        let (l, w, h) = luma(f, 960);
-                        if let Some(text) = authcore::qr::decode_luma(&l, w, h) {
-                            found.store(true, Ordering::Relaxed);
-                            let _ = tx.try_send(Msg::Found(text));
+                    let id = camera::back_camera().ok_or_else(|| "no camera".to_string())?;
+                    camera::Session::open(&id, 1280, 720, handler)
+                })
+                .await;
+                match opened {
+                    Ok(Ok(s)) => match vf.upgrade() {
+                        Some(v) if !closed.load(Ordering::Relaxed) => {
+                            v.imp().rotation.set(s.rotation);
+                            session.replace(Some(s));
+                        }
+                        // Closed before the camera was ready: closed again at once.
+                        _ => {
+                            std::thread::spawn(move || drop(s));
+                        }
+                    },
+                    _ => {
+                        if let Some(p) = prompt.upgrade() {
+                            p.set_label(t("AuthCtrl can't open the camera. You can add the account from a picture or by hand."));
                         }
                     }
-                });
-                camera::Session::open(&id, 1280, 720, handler)
-            })
-            .await;
-            match opened {
-                Ok(Ok(s)) => match vf.upgrade() {
-                    Some(v) if !closed.load(Ordering::Relaxed) => {
-                        v.imp().rotation.set(s.rotation);
-                        session.replace(Some(s));
-                    }
-                    // Closed before the camera was ready: closed again at once.
-                    _ => {
-                        std::thread::spawn(move || drop(s));
-                    }
-                },
-                _ => {
-                    if let Some(p) = prompt.upgrade() {
-                        p.set_label(t("AuthCtrl can't open the camera. You can add the account from a picture or by hand."));
-                    }
                 }
-            }
+            });
         });
     }
     {
@@ -207,16 +235,7 @@ pub fn open(w: &Window) {
             }
         });
     }
-    {
-        let (session, stop) = (session.clone(), stop.clone());
-        d.connect_closed(move |_| {
-            stop.store(true, Ordering::Relaxed);
-            // Closing the camera waits for libcamera: on a worker thread.
-            if let Some(s) = session.borrow_mut().take() {
-                std::thread::spawn(move || drop(s));
-            }
-        });
-    }
+    d.connect_closed(move |_| halt());
     drop(tx);
     d.present(Some(w.widget()));
 }
