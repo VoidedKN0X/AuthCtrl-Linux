@@ -378,7 +378,7 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
     let fc = hbox(10);
     fc.set_halign(gtk::Align::Center);
     fc.append(&icon("auth-fingerprint-symbolic", 20, &[]));
-    fc.append(&gtk::Label::builder().label(t("Use fingerprint")).wrap(true).build());
+    fc.append(&gtk::Label::builder().label(t("Use fingerprint")).wrap(true).natural_wrap_mode(gtk::NaturalWrapMode::None).build());
     finger.set_child(Some(&fc));
     body.append(&finger);
     let checking = spinner();
