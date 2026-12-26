@@ -33,6 +33,11 @@ pub async fn available() -> bool {
 
 /// One fingerprint check: true on a match. Gives up after 30 s.
 pub async fn verify() -> bool {
+    verify_while(|| true).await
+}
+
+/// The same, given up when `still` says no: the reader is stopped and free again.
+pub async fn verify_while(still: impl Fn() -> bool) -> bool {
     let Some((conn, path)) = device().await else { return false };
     let iface = "net.reactivated.Fprint.Device";
     let user = glib::user_name().to_string_lossy().to_string();
@@ -48,7 +53,20 @@ pub async fn verify() -> bool {
             }
     });
     let started = call(&conn, &path, iface, "VerifyStart", Some(&("any",).to_variant())).await.is_ok();
-    let ok = started && matches!(glib::future_with_timeout(std::time::Duration::from_secs(30), rx.recv()).await, Ok(Ok(true)));
+    let ok = started && {
+        let mut ok = false;
+        // (30 seconds.)
+        for _ in 0..150 {
+            if let Ok(r) = glib::future_with_timeout(std::time::Duration::from_millis(200), rx.recv()).await {
+                ok = r == Ok(true);
+                break;
+            }
+            if !still() {
+                break;
+            }
+        }
+        ok && still()
+    };
     #[allow(deprecated)]
     conn.signal_unsubscribe(sub);
     let _ = call(&conn, &path, iface, "VerifyStop", None).await;

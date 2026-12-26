@@ -175,12 +175,15 @@ fn security_group(w: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
                 return;
             }
             if r.is_active() {
+                // Only who knows the password decides that a finger opens AuthCtrl.
                 let rw = r.downgrade();
-                crate::ui::lock::enable_biometric(&w, Rc::new(move |ok| {
+                let done: Rc<dyn Fn(bool)> = Rc::new(move |ok| {
                     if let Some(r) = rw.upgrade() {
                         set_quietly(&r, ok);
                     }
-                }));
+                });
+                let (w2, no) = (w.clone(), done.clone());
+                crate::ui::lock::reauth(w.widget(), t("Unlock with fingerprint"), move || crate::ui::lock::enable_biometric(&w2, done.clone()), move || no(false));
             } else {
                 glib::spawn_future_local(vault::disable_biometric());
             }

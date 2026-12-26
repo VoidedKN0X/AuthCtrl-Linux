@@ -312,9 +312,11 @@ fn unlocked(w: &Window) {
 
 // ---------------------------------------------------------------------------------------- fingerprint
 
-/// Turns on fingerprint unlock: a fingerprint, then a fingerprint slot in the vault.
+/// Turns on fingerprint unlock: a fingerprint, then a fingerprint slot in the vault. Only after the password was typed; it
+/// ends when AuthCtrl is locked meanwhile.
 pub fn enable_biometric(w: &Window, done: Rc<dyn Fn(bool)>) {
     let w = w.clone();
+    let at = w.lock_count();
     glib::spawn_future_local(async move {
         let Some(fingers) = fprint::fingers().await.filter(|f| !f.is_empty()) else {
             w.toast(t("Couldn't turn on fingerprint unlock"));
@@ -322,7 +324,11 @@ pub fn enable_biometric(w: &Window, done: Rc<dyn Fn(bool)>) {
             return;
         };
         w.toast(t("Touch the sensor to confirm"));
-        if !fprint::verify().await {
+        let ok = fprint::verify_while(|| w.lock_count() == at).await;
+        if w.lock_count() != at {
+            return done(false);
+        }
+        if !ok {
             w.toast(t("Couldn't turn on fingerprint unlock"));
             done(false);
             return;
