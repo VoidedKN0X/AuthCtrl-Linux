@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-26)
+
+Turning on the fingerprint asks for your password first now, so that nobody else can add a finger as a way in. The question goes away when the app locks. Read in the code and tried with a stand-in reader; a real finger was not tried.
+
 ## v1.0.15 (2026-12-25)
 
 New: short vibrations on switches and tabs, and a firmer one for holding or copying a code, in the same places as on Android. They follow the phone's own feedback setting and AuthCtrl's own switch "Vibrate" for codes. Only the switches were tried on a phone, the others go by the code.

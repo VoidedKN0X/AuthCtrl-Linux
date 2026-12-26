@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.16" date="2026-12-26">
+      <description>
+        <p>Turning on the fingerprint asks for your password first now, so that nobody else can add a finger as a way in. The question goes away when the app locks. Read in the code and tried with a stand-in reader; a real finger was not tried.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.16</url>
+    </release>
     <release version="1.0.15" date="2026-12-25">
       <description>
         <p>New: short vibrations on switches and tabs, and a firmer one for holding or copying a code, in the same places as on Android. They follow the phone's own feedback setting and AuthCtrl's own switch "Vibrate" for codes. Only the switches were tried on a phone, the others go by the code.</p>
