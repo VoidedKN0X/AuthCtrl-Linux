@@ -70,6 +70,13 @@ pub fn type_label(t: OtpType) -> &'static str {
     }
 }
 
+/// Whether a row counts as on screen: y is its top edge below the top of what's in view (negative above
+/// it). A little more than what shows is kept up to date, so a slow scroll never meets an old code.
+fn on_screen(y: f64, height: f64, page: f64) -> bool {
+    const NEAR: f64 = 200.0;
+    y < page + NEAR && y + height > -NEAR
+}
+
 fn now_ms() -> i64 {
     crate::data::now_ms()
 }
@@ -671,8 +678,10 @@ impl Codes {
         let second = now / 1000;
         let p = prefs::get();
         let vadj = self.scrolled.vadjustment();
-        let (top, bottom) = (vadj.value() - 200.0, vadj.value() + vadj.page_size() + 200.0);
-        let child = self.scrolled.child();
+        let (value, page) = (vadj.value(), vadj.page_size());
+        // Places are measured in the whole page, not in the part in view (the scrolled window's own child,
+        // whose places already have the scrolling taken off) and hold before the next layout too.
+        let content = self.scrolled.child().and_downcast::<gtk::Viewport>().and_then(|v| v.child());
         let rows = self.rows.borrow().clone();
         // Revealed codes go back to dots when their time is up.
         self.revealed.borrow_mut().retain(|_, until| *until > now);
@@ -680,12 +689,12 @@ impl Codes {
             if !all && r.stamp.get() == second {
                 continue;
             }
-            let on_screen = match child.as_ref().and_then(|c| r.card.compute_bounds(c)) {
-                Some(b) if b.height() > 0.0 => (b.y() as f64) < bottom && (b.y() + b.height()) as f64 > top,
+            let shown = match content.as_ref().and_then(|c| r.card.compute_bounds(c)) {
+                Some(b) if b.height() > 0.0 => on_screen(b.y() as f64 - value, b.height() as f64, page),
                 // Not laid out yet: the first rows are the ones that will show.
                 _ => all,
             };
-            if !on_screen {
+            if !shown {
                 continue;
             }
             r.stamp.set(second);
@@ -1142,5 +1151,24 @@ fn open_time_settings(w: &Window) {
             }
         }
         Err(_) => w.toast(t("Couldn't open the phone's settings")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::on_screen;
+
+    #[test]
+    fn rows_count_as_on_screen_wherever_the_list_stands() {
+        // 60 rows of 110 px, 800 px in view: at every place the rows in view are the ones brought up to date.
+        for scrolled in (0..=5800).step_by(50) {
+            for i in 0..60 {
+                let y = i as f64 * 110.0 - scrolled as f64;
+                let seen = y < 800.0 && y + 110.0 > 0.0;
+                let far = !(-310.0..1000.0).contains(&y);
+                assert!(!seen || on_screen(y, 110.0, 800.0), "row {i} at {scrolled} is in view");
+                assert!(!far || !on_screen(y, 110.0, 800.0), "row {i} at {scrolled} is far away");
+            }
+        }
     }
 }

@@ -155,6 +155,18 @@ fn decode(key: String, bytes: Vec<u8>, mime: String, done: impl FnOnce(Option<gd
     }
 }
 
+/// A photo that was taken with the phone turned, the right way up; None when it is already.
+fn upright(bytes: &[u8]) -> Option<gdk::Texture> {
+    let from = gio::MemoryInputStream::from_bytes(&glib::Bytes::from(bytes));
+    let p = gtk::gdk_pixbuf::Pixbuf::from_stream(&from, gio::Cancellable::NONE).ok()?;
+    if p.option("orientation").is_none_or(|o| o == "1") {
+        return None;
+    }
+    let p = p.apply_embedded_orientation()?;
+    let format = if p.has_alpha() { gdk::MemoryFormat::R8g8b8a8 } else { gdk::MemoryFormat::R8g8b8 };
+    Some(gdk::MemoryTexture::new(p.width(), p.height(), format, &p.read_pixel_bytes(), p.rowstride() as usize).upcast())
+}
+
 /// A picture from your files as an account picture: at most 512 by 512 pixels like Aegis; a PNG
 /// or JPEG that's small enough is kept as it is, anything else becomes a PNG. Off the main thread.
 pub fn entry_icon_from_file(path: PathBuf) -> Option<EntryIcon> {
@@ -169,9 +181,12 @@ pub fn entry_icon_from_file(path: PathBuf) -> Option<EntryIcon> {
     }
     let is_png = iconpacks::looks_like(MIME_PNG, &bytes);
     let is_jpeg = iconpacks::looks_like(MIME_JPEG, &bytes);
-    if w.max(h) <= 512 && (is_png || is_jpeg) {
+    // A phone's photo says how it was held; GTK's own reading leaves it on its side.
+    let turned = if is_jpeg { upright(&bytes) } else { None };
+    if turned.is_none() && w.max(h) <= 512 && (is_png || is_jpeg) {
         return Some(iconpacks::entry_icon(&bytes, if is_png { MIME_PNG } else { MIME_JPEG }));
     }
+    let t = turned.unwrap_or(t);
     let small = if w.max(h) > 512 { scale(&t, 512) } else { t };
     let png = small.save_to_png_bytes();
     Some(iconpacks::entry_icon(&png, MIME_PNG))
@@ -221,6 +236,31 @@ mod tests {
             std::fs::remove_file(path).unwrap();
         }
         assert_eq!(None, qr_from_file("/nonexistent/authctrl.png".into()));
+    }
+
+    /// A photo of a phone that was held upright (its left edge is the top) becomes an upright picture.
+    #[test]
+    fn a_turned_photo_is_set_upright() {
+        let (w, h) = (400, 200);
+        let px: Vec<u8> = (0..w * h).flat_map(|i| if i % w < w / 2 { [255u8, 0, 0] } else { [0, 0, 255] }).collect();
+        let pb = gtk::gdk_pixbuf::Pixbuf::from_bytes(&glib::Bytes::from_owned(px), gtk::gdk_pixbuf::Colorspace::Rgb, false, 8, w, h, w * 3);
+        let jpeg = pb.save_to_bufferv("jpeg", &[("quality", "95")]).unwrap();
+        let mut turned = jpeg[..2].to_vec();
+        turned.extend(b"\xff\xe1\x00\x22Exif\0\0MM\0\x2a\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0");
+        turned.extend(&jpeg[2..]);
+        let icon = |bytes: &[u8]| {
+            let path = std::env::temp_dir().join(format!("authctrl-turned-{}.jpg", authcore::otp::new_uuid()));
+            std::fs::write(&path, bytes).unwrap();
+            let icon = entry_icon_from_file(path.clone()).unwrap();
+            std::fs::remove_file(path).unwrap();
+            icon
+        };
+        assert_eq!(Some("image/jpeg".to_string()), icon(&jpeg).mime);
+        let t = gdk::Texture::from_bytes(&glib::Bytes::from_owned(b64::decode(&icon(&turned).data).unwrap())).unwrap();
+        assert_eq!((200, 400), (t.width(), t.height()));
+        let (px, stride) = gdk::TextureDownloader::new(&t).download_bytes();
+        // (Blue, green, red.) What was left is at the top now.
+        assert!(px[10 * stride + 402] > 200 && px[390 * stride + 400] > 200);
     }
 
     #[test]
