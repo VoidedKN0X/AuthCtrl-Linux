@@ -182,7 +182,8 @@ fn warn_plain(w: &Window, kind: ExportKind) {
 }
 
 fn export(w: &Window, kind: ExportKind) {
-    let w = w.clone();
+    // (Asked for before a lock: not written after it.)
+    let (w, at) = (w.clone(), w.lock_count());
     glib::spawn_future_local(async move {
         let d = gtk::FileDialog::builder().title(t("Export")).initial_name(kind.file_name()).modal(true).build();
         crate::ui::lock::expect_return();
@@ -196,6 +197,9 @@ fn export(w: &Window, kind: ExportKind) {
             ExportKind::Plain => vault::export_plain(),
             ExportKind::Links => vault::export_uris(),
         };
+        if w.lock_count() != at {
+            return;
+        }
         let Some(text) = text else {
             w.toast(t("Couldn't write the file"));
             return;

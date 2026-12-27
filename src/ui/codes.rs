@@ -1112,6 +1112,9 @@ fn banner(text: &str, icon_name: &str, action: &str, on_action: Box<dyn Fn()>, o
     let dismiss = gtk::Button::builder().label(t("Not now")).css_classes(["flat", "dim-label"]).build();
     dismiss.connect_clicked(move |_| on_dismiss());
     let act = gtk::Button::builder().label(action).css_classes(["flat", "accent-text"]).build();
+    for b in [&dismiss, &act] {
+        crate::ui::fit::button(b);
+    }
     act.connect_clicked(move |_| on_action());
     buttons.append(&dismiss);
     buttons.append(&act);

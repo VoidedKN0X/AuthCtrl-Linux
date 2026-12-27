@@ -31,12 +31,21 @@ pub enum UnlockResult {
     Wrong,
     LockedOut,
     Damaged,
-    /// Fingerprint unlock was turned off: the fingers on the phone changed.
-    FingersChanged,
+    /// Not wanted any more: the window went, or the vault is open already.
+    Left,
     /// The finger is right, but the phone's keyring didn't answer, so its key can't be used now.
     NoKeyring,
     /// The finger is right, but the keyring no longer has the key behind it.
     KeyGone,
+}
+
+/// What a password asked for inside the app was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Checked {
+    Right,
+    Wrong,
+    /// AuthCtrl was locked meanwhile: what it was asked for isn't done any more.
+    Locked,
 }
 
 #[derive(Default)]
@@ -240,8 +249,8 @@ pub async fn create(password: Zeroizing<String>) -> Result<(), ()> {
 }
 
 /// Opens the vault with [password]. Every try is counted before it's checked, so closing the app
-/// mid-check doesn't give a free try.
-pub async fn unlock_with_password(password: Zeroizing<String>) -> UnlockResult {
+/// mid-check doesn't give a free try. The right one opens nothing once `still` says no.
+pub async fn unlock_with_password(password: Zeroizing<String>, still: impl Fn() -> bool) -> UnlockResult {
     if lockout_remaining() > 0 {
         return UnlockResult::LockedOut;
     }
@@ -261,12 +270,14 @@ pub async fn unlock_with_password(password: Zeroizing<String>) -> UnlockResult {
         return UnlockResult::Wrong;
     };
     let Some(content) = content else { return UnlockResult::Damaged };
-    open(&file, key, content);
+    if still() && !is_open() {
+        open(&file, key, content);
+    }
     update_meta(|m| {
         m.failed = 0;
         m.password_used_at = super::now_ms();
     });
-    UnlockResult::Ok
+    if is_open() { UnlockResult::Ok } else { UnlockResult::Left }
 }
 
 /// After a wrong password (the [fails]th in a row): from the fifth on, a wait of 30 seconds,
@@ -281,16 +292,18 @@ fn wrong_password(fails: i64) {
 
 /// Checks [password] without changing anything (for showing secrets and plain exports). Counted
 /// and limited like unlocking: otherwise anyone holding the unlocked phone could guess the
-/// password here without ever waiting.
-pub async fn check_password(password: Zeroizing<String>) -> bool {
+/// password here without ever waiting. `still`: not locked since it was asked.
+pub async fn check_password(password: Zeroizing<String>, still: impl Fn() -> bool) -> Checked {
     if lockout_remaining() > 0 {
-        return false;
+        return Checked::Wrong;
     }
     let fails = update_meta(|m| m.failed += 1).failed;
-    let Some(file) = read_file() else { return false };
+    let Some(file) = read_file() else { return Checked::Wrong };
     let key = gio::spawn_blocking(move || aegis::unlock_with_password(&file, &password)).await.ok().flatten();
-    let same = key.is_some_and(|key| STATE.with(|s| s.borrow().master.as_ref().is_some_and(|m| m.as_slice() == key.as_slice())));
-    if same {
+    let here = still() && is_open();
+    // (Behind the lock there is no key to compare it with: it opened the vault's file, so it's no wrong try.)
+    let right = key.is_some_and(|key| !here || STATE.with(|s| s.borrow().master.as_ref().is_some_and(|m| m.as_slice() == key.as_slice())));
+    if right {
         update_meta(|m| {
             m.failed = 0;
             m.password_used_at = super::now_ms();
@@ -298,14 +311,18 @@ pub async fn check_password(password: Zeroizing<String>) -> bool {
     } else {
         wrong_password(fails);
     }
-    same
+    match (right, here) {
+        (_, false) => Checked::Locked,
+        (true, _) => Checked::Right,
+        _ => Checked::Wrong,
+    }
 }
 
-/// Replaces the password. The master key stays, so nothing else changes.
-pub async fn change_password(new_password: Zeroizing<String>) -> bool {
+/// Replaces the password. The master key stays, so nothing else changes. Not once `still` says no.
+pub async fn change_password(new_password: Zeroizing<String>, still: impl Fn() -> bool) -> bool {
     let Some(key) = STATE.with(|s| s.borrow().master.clone()) else { return false };
     let slot = gio::spawn_blocking(move || aegis::password_slot(&key, &new_password, aegis::SCRYPT_N, aegis::SCRYPT_R, aegis::SCRYPT_P).ok()).await.ok().flatten();
-    let Some(slot) = slot else { return false };
+    let Some(slot) = slot.filter(|_| still()) else { return false };
     let mut slots = vec![slot];
     slots.extend(STATE.with(|s| s.borrow().slots.iter().filter(|x| x.slot_type != aegis::SLOT_PASSWORD).cloned().collect::<Vec<_>>()));
     if save_with_slots(&slots).is_err() {
@@ -350,8 +367,8 @@ fn save_with_slots(slots: &[Slot]) -> std::io::Result<()> {
 // ---------------------------------------------------------------- fingerprint
 
 /// Turns fingerprint unlock on (after a match): a new keyring key seals the master key in a
-/// fingerprint slot.
-pub async fn enable_biometric(fingers: String) -> bool {
+/// fingerprint slot. Not once `still` says no (locked meanwhile).
+pub async fn enable_biometric(fingers: String, still: impl Fn() -> bool) -> bool {
     let Some(master) = STATE.with(|s| s.borrow().master.clone()) else { return false };
     let slot = gio::spawn_blocking(move || -> Option<Slot> {
         super::keys::delete(super::keys::BIOMETRIC);
@@ -362,7 +379,7 @@ pub async fn enable_biometric(fingers: String) -> bool {
     .await
     .ok()
     .flatten();
-    let Some(slot) = slot else { return false };
+    let Some(slot) = slot.filter(|_| still()) else { return false };
     let mut slots: Vec<Slot> = STATE.with(|s| s.borrow().slots.iter().filter(|x| x.slot_type != aegis::SLOT_BIOMETRIC).cloned().collect());
     slots.push(slot);
     if save_with_slots(&slots).is_err() {
@@ -389,22 +406,10 @@ pub async fn disable_biometric() {
     crate::ui::window::changed(crate::ui::window::Changed::Prefs);
 }
 
-/// Whether the fingers on the phone are still those fingerprint unlock was set up with; when not,
-/// fingerprint unlock is turned off (as Android does when a fingerprint is added).
-pub async fn biometric_still_valid() -> bool {
-    let m = meta();
-    if !m.bio {
-        return false;
-    }
-    match super::fprint::fingers().await {
-        Some(f) if f == m.bio_fingers && !f.is_empty() => true,
-        Some(_) => {
-            disable_biometric().await;
-            false
-        }
-        // fprintd isn't answering: leave it on, the password works.
-        None => false,
-    }
+/// The fingers fingerprint unlock was turned on with: with others on the phone it is turned off (as Android does when
+/// a fingerprint is added).
+pub fn biometric_fingers() -> String {
+    meta().bio_fingers
 }
 
 fn open_bio_slot(file: &VaultFile, key: &[u8; 32]) -> Option<Zeroizing<Vec<u8>>> {
@@ -413,14 +418,9 @@ fn open_bio_slot(file: &VaultFile, key: &[u8; 32]) -> Option<Zeroizing<Vec<u8>>>
     (master.len() == 32).then_some(master)
 }
 
-/// Opens the vault after a fingerprint match.
-pub async fn unlock_with_biometric() -> UnlockResult {
-    if !biometric_still_valid().await {
-        return if meta().bio { UnlockResult::Wrong } else { UnlockResult::FingersChanged };
-    }
-    if !super::fprint::verify().await {
-        return UnlockResult::Wrong;
-    }
+/// Opens the vault right after a fingerprint match (fprint.rs), with the key in the keyring. Nothing opens once
+/// `still` says no.
+pub async fn unlock_with_biometric(still: impl Fn() -> bool) -> UnlockResult {
     let Some(file) = read_file() else { return UnlockResult::Damaged };
     let f2 = file.clone();
     let r = gio::spawn_blocking(move || {
@@ -430,7 +430,10 @@ pub async fn unlock_with_biometric() -> UnlockResult {
         Ok((master, content))
     })
     .await
-    .unwrap_or(Err(UnlockResult::Wrong));
+    .unwrap_or(Err(UnlockResult::NoKeyring));
+    if !still() || is_open() {
+        return UnlockResult::Left;
+    }
     let (master, content) = match r {
         Ok(r) => r,
         Err(e) => return e,
@@ -441,11 +444,8 @@ pub async fn unlock_with_biometric() -> UnlockResult {
     UnlockResult::Ok
 }
 
-/// A fingerprint match for showing secrets: the fingerprint slot must open the same master key.
+/// Right after a fingerprint match, before secrets are shown: the fingerprint slot must open the same master key.
 pub async fn check_biometric() -> bool {
-    if !biometric_still_valid().await || !super::fprint::verify().await {
-        return false;
-    }
     let Some(file) = read_file() else { return false };
     let master = gio::spawn_blocking(move || {
         let k = Zeroizing::new(super::keys::get(super::keys::BIOMETRIC, false).ok()??);

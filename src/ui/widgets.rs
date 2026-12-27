@@ -88,7 +88,7 @@ pub fn tile(icon: &str) -> gtk::Image {
 /// A row with a tile, title and subtitle (GroupRow).
 pub fn row(icon: Option<&str>, title: &str, subtitle: Option<&str>) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(esc(title)).build();
-    r.set_title_lines(2);
+    r.set_title_lines(4);
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&esc(s));
         r.set_subtitle_lines(0);
@@ -120,7 +120,7 @@ pub fn action_row(title: &str, subtitle: Option<&str>, icon_name: Option<&str>, 
 /// you flip it, not when it's set from code.
 pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, active: bool, on: impl Fn(bool) + 'static) -> adw::SwitchRow {
     let r = adw::SwitchRow::builder().title(esc(title)).active(active).build();
-    r.set_title_lines(2);
+    r.set_title_lines(4);
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&esc(s));
         r.set_subtitle_lines(0);
@@ -241,15 +241,23 @@ pub fn square(icon_name: &str, tooltip: &str) -> gtk::Button {
 
 /// The main button (CtrlButton): the strong accent tone, fully round; a long label wraps.
 pub fn primary(text: &str) -> gtk::Button {
-    gtk::Button::builder().child(&gtk::Label::builder().label(text).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build()).css_classes(["accent-button"]).build()
+    let b = gtk::Button::builder().child(&gtk::Label::builder().label(text).justify(gtk::Justification::Center).build()).css_classes(["accent-button"]).build();
+    crate::ui::fit::button(&b);
+    b
 }
 
 /// A full-width button with an icon and a label: [accent] for the main action, else outlined.
 pub fn wide_button(icon_name: &str, text: &str, accent: bool, on: impl Fn() + 'static) -> gtk::Button {
-    let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).can_shrink(true).build();
+    let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).build();
     let b = gtk::Button::builder().child(&content).css_classes([if accent { "accent-button" } else { "outline-button" }]).build();
+    crate::ui::fit::button(&b);
     b.connect_clicked(move |_| on());
     b
+}
+
+/// Text so large (above 1.35 times) that what stands side by side goes under each other.
+pub fn large_text() -> bool {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * 27 / 20
 }
 
 /// A sub screen's top bar (ScreenTopBar / CtrlBackBar): a 44 square back button, the title in bold
@@ -305,6 +313,8 @@ pub fn dialog_buttons(d: &adw::AlertDialog, body: &gtk::Box, action: &str) -> gt
             d.close();
         }
     });
+    crate::ui::fit::button(&ok);
+    crate::ui::fit::button(&cancel);
     let b = vbox(10);
     b.set_margin_top(8);
     b.append(&ok);
@@ -411,6 +421,7 @@ pub fn message_view(icon_name: &str, title: &str, body: Option<&str>, action: Op
     }
     if let Some((l, on)) = action {
         let btn = gtk::Button::builder().label(l).css_classes(["pill-button"]).halign(gtk::Align::Center).build();
+        crate::ui::fit::button(&btn);
         btn.connect_clicked(move |_| on());
         b.append(&btn);
     }

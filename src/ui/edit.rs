@@ -73,6 +73,7 @@ pub fn page(w: &Window, uuid: Option<String>) -> adw::NavigationPage {
     let avatar_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     pic_row.append(&avatar_box);
     let pic_btn = gtk::Button::builder().label(t("Picture")).css_classes(["outline-button", "picture-button"]).build();
+    crate::ui::fit::button(&pic_btn);
     pic_btn.set_valign(gtk::Align::Center);
     pic_row.append(&pic_btn);
     col.append(&pic_row);

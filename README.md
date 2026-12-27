@@ -34,6 +34,7 @@ AuthCtrl is an independent app; it is not affiliated with or endorsed by Aegis A
 - **Clock warning:** a note when the phone doesn't set its time automatically (network time is off), because codes depend on the exact time, with a button to the phone's date and time settings.
 - **Locking:** as soon as you leave AuthCtrl (or after 1, 5 or 15 minutes, 1 hour, or only on restart), and when the phone's screen locks. The lock screen asks for the password instead of the fingerprint every two weeks (or weekly, monthly, never) so you don't forget it.
 - **Series features:** theme (System, Light, Dark, Black), colour from wallpaper (the phone's accent colour, on by default), reduce transparency, settings backup and restore (a JSON file with the settings only, never your accounts), the You page, a "Scan a QR code" action on the app's icon, and AuthCtrl as the app for `otpauth://` links (Settings).
+- **Short vibrations** when you switch tabs or flip a switch; a firmer one when you copy a code, hold an account or start dragging one to another place. They follow the phone's own feedback setting (feedbackd): on silent nothing vibrates. The setting **Vibrate** turns off the firmer ones.
 - **English, Dutch, French and German**, following the phone's language.
 
 ## Install

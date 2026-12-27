@@ -79,7 +79,7 @@ pub fn start(w: &Window) {
                 w.show_home();
             }
         if crate::hook!("AUTHCTRL_TEST_UNLOCK").is_ok() && vault::exists() && !vault::is_open() {
-            eprintln!("TEST unlock: {:?}", vault::unlock_with_password(Zeroizing::new(password())).await);
+            eprintln!("TEST unlock: {:?}", vault::unlock_with_password(Zeroizing::new(password()), || true).await);
             if vault::is_open() {
                 w.show_home();
             }
@@ -397,7 +397,7 @@ fn soak(w: &Window) {
                     // The lock step: unlock again for the next round.
                     let w = w.clone();
                     glib::spawn_future_local(async move {
-                        if vault::unlock_with_password(Zeroizing::new(password())).await == vault::UnlockResult::Ok {
+                        if vault::unlock_with_password(Zeroizing::new(password()), || true).await == vault::UnlockResult::Ok {
                             w.show_home();
                         }
                     });

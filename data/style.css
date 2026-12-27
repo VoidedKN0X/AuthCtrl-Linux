@@ -47,6 +47,9 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
 .ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
+.ctrl-tabbar.large { margin: 0 8px 12px 8px; }
+.ctrl-tabbar.large .ctrl-tab { min-width: 40px; padding: 0; }
+.ctrl-tabbar.large .ctrl-tab.selected { padding: 0 12px; }
 .tab-content > viewport > clamp > box { margin-bottom: 80px; }
 
 /* Shared Ctrl pieces */
@@ -171,3 +174,4 @@ dropdown.card > button label { font-weight: 400; }
 .ctrl-label.warning { color: var(--ctrl-warning); }
 /* Messages above the floating tab bar. */
 toastoverlay.above-bar > toast { margin-bottom: 76px; }
+toastoverlay > toast { border-radius: 26px; }

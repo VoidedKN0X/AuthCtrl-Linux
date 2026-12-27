@@ -12,7 +12,8 @@ use gtk::{gio, glib};
 use zeroize::Zeroizing;
 
 pub use crate::data::away::expect_return;
-use crate::data::{away, backups, fprint, prefs, vault};
+use crate::data::fprint::{self, Answer};
+use crate::data::{away, backups, prefs, vault};
 use crate::i18n::{f, t};
 use crate::ui::cover;
 use crate::ui::widgets::*;
@@ -20,8 +21,36 @@ use crate::ui::window::Window;
 
 thread_local! {
     static TIMER: RefCell<Option<glib::SourceId>> = const { RefCell::new(None) };
-    /// Goes up every time you come back to the app, so the lock screen offers the fingerprint again.
-    static RETURNS: Cell<u32> = const { Cell::new(0) };
+    static KEYRING: Cell<u32> = const { Cell::new(0) };
+    /// Away since the keyring was asked, and not back yet.
+    static KEYRING_TRIP: Cell<bool> = const { Cell::new(false) };
+}
+
+/// While the phone's keyring is asked for the key: it may want to be unlocked in a window of its own, and only a
+/// window that comes in that time isn't leaving. (A pass given beforehand stayed for seconds when none came.)
+struct AskingKeyring;
+
+impl AskingKeyring {
+    fn new() -> Self {
+        KEYRING.with(|k| k.set(k.get() + 1));
+        AskingKeyring
+    }
+}
+
+impl Drop for AskingKeyring {
+    fn drop(&mut self) {
+        KEYRING.with(|k| k.set(k.get() - 1));
+        // Its window is gone soon after the answer. Still away then: you left, and the time counts from now on.
+        // (Not for a trip that began later, such as the file chooser after a confirmed question.)
+        if KEYRING.with(|k| k.get()) == 0 && KEYRING_TRIP.with(|t| t.get()) {
+            glib::timeout_add_local_once(std::time::Duration::from_secs(1), || {
+                if KEYRING.with(|k| k.get()) == 0 && KEYRING_TRIP.with(|t| t.replace(false)) {
+                    away::here();
+                    activity_changed(false);
+                }
+            });
+        }
+    }
 }
 
 /// A trip away of at most this long that the app started itself (file picker, browser) doesn't lock.
@@ -61,6 +90,10 @@ fn arm(ms: i64) {
 /// The window gained or lost focus: you left AuthCtrl or came back (onBackground/onForeground).
 pub fn activity_changed(active: bool) {
     if !active {
+        if KEYRING.with(|k| k.get()) > 0 {
+            expect_return();
+            KEYRING_TRIP.with(|t| t.set(true));
+        }
         away::left();
         if let (true, Some(ms)) = (vault::is_open(), timeout_ms()) {
             // "As soon as you leave": the key goes while the app is in the background, as soon as it's
@@ -72,8 +105,8 @@ pub fn activity_changed(active: bool) {
             shield_later(&w);
         }
     } else {
+        KEYRING_TRIP.with(|t| t.set(false));
         cancel_timer();
-        RETURNS.with(|r| r.set(r.get() + 1));
         // Timers don't run while the phone sleeps: check the time away on the way back too.
         let expired = vault::is_open() && away::must_lock(timeout_ms());
         away::here();
@@ -81,11 +114,6 @@ pub fn activity_changed(active: bool) {
             lock_now();
         }
         unshield();
-        if !expired
-            && !vault::is_open()
-            && let Some(w) = Window::current() {
-                offer_fingerprint(&w);
-            }
     }
 }
 
@@ -279,7 +307,7 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
                 repeat.set_text("");
                 unlocked(&w);
                 if use_bio {
-                    enable_biometric(&w, Rc::new(|_| {}));
+                    enable_biometric(&w, w.lock_count(), Rc::new(|_| {}));
                 }
             });
         })
@@ -313,10 +341,9 @@ fn unlocked(w: &Window) {
 // ---------------------------------------------------------------------------------------- fingerprint
 
 /// Turns on fingerprint unlock: a fingerprint, then a fingerprint slot in the vault. Only after the password was typed; it
-/// ends when AuthCtrl is locked meanwhile.
-pub fn enable_biometric(w: &Window, done: Rc<dyn Fn(bool)>) {
+/// ends when AuthCtrl is locked meanwhile (`at`: the lock count from before the password).
+pub fn enable_biometric(w: &Window, at: u32, done: Rc<dyn Fn(bool)>) {
     let w = w.clone();
-    let at = w.lock_count();
     glib::spawn_future_local(async move {
         let Some(fingers) = fprint::fingers().await.filter(|f| !f.is_empty()) else {
             w.toast(t("Couldn't turn on fingerprint unlock"));
@@ -324,7 +351,8 @@ pub fn enable_biometric(w: &Window, done: Rc<dyn Fn(bool)>) {
             return;
         };
         w.toast(t("Touch the sensor to confirm"));
-        let ok = fprint::verify_while(|| w.lock_count() == at).await;
+        // (A finger while another window is in front, or after a lock, turns nothing on.)
+        let ok = fprint::ask(Some(&fingers), || w.lock_count() == at && w.widget().is_active()).await == Answer::Match;
         if w.lock_count() != at {
             return done(false);
         }
@@ -333,35 +361,15 @@ pub fn enable_biometric(w: &Window, done: Rc<dyn Fn(bool)>) {
             done(false);
             return;
         }
-        // The keyring may ask to be unlocked in a window of its own.
-        expect_return();
-        let ok = vault::enable_biometric(fingers).await;
-        if !ok {
+        let ok = {
+            let _asking = AskingKeyring::new();
+            vault::enable_biometric(fingers, || w.lock_count() == at).await
+        };
+        if !ok && w.lock_count() == at {
             w.toast(t("Couldn't turn on fingerprint unlock"));
         }
         done(ok);
     });
-}
-
-thread_local! {
-    static ASKING: Cell<bool> = const { Cell::new(false) };
-    static OFFERED: Cell<(u32, u32)> = const { Cell::new((u32::MAX, u32::MAX)) };
-}
-
-/// The fingerprint, offered once per lock and once every time you come back to the lock screen.
-fn offer_fingerprint(w: &Window) {
-    let key = (w.lock_count(), RETURNS.with(|r| r.get()));
-    if OFFERED.with(|o| o.replace(key)) == key {
-        return;
-    }
-    if let Some(f) = LOCK_FINGER.with(|l| l.borrow().clone()) {
-        f();
-    }
-}
-
-thread_local! {
-    /// The lock screen's "Use fingerprint" (to offer it automatically).
-    static LOCK_FINGER: RefCell<Option<Rc<dyn Fn()>>> = const { RefCell::new(None) };
 }
 
 // ---------------------------------------------------------------------------------------- the lock screen
@@ -385,6 +393,7 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
     checking.set_visible(false);
     body.append(&checking);
     let forgot = gtk::Button::builder().label(t("Forgot password?")).css_classes(["flat", "dim-label"]).halign(gtk::Align::Center).build();
+    crate::ui::fit::button(&forgot);
     body.append(&forgot);
 
     let reminder_due = vault::password_due(prefs::get().password_reminder.days());
@@ -436,13 +445,12 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
             vault::UnlockResult::Ok => unlocked(&w),
             vault::UnlockResult::Wrong => set_message(&msg, t("Wrong password"), true),
             // (The last two are only for the fingerprint.)
-            vault::UnlockResult::LockedOut | vault::UnlockResult::NoKeyring | vault::UnlockResult::KeyGone => {}
+            vault::UnlockResult::LockedOut | vault::UnlockResult::Left | vault::UnlockResult::NoKeyring | vault::UnlockResult::KeyGone => {}
             vault::UnlockResult::Damaged => set_message(&msg, t("The vault file can't be read. It may be damaged."), true),
-            vault::UnlockResult::FingersChanged => set_message(&msg, t("A fingerprint was added to the phone, so fingerprint unlock was turned off. Use your password, then turn it on again in Settings."), true),
         }
     };
     let submit: Rc<dyn Fn()> = {
-        let (pw, unlock, checking, busy, show_state, watch_lockout, msg, opened) = (pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), msg.clone(), opened.clone());
+        let (w, pw, unlock, checking, busy, show_state, watch_lockout, msg, opened) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), msg.clone(), opened.clone());
         Rc::new(move || {
             if busy.get() || pw.text().is_empty() || vault::lockout_remaining() > 0 {
                 return;
@@ -453,10 +461,10 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
             checking.set_visible(true);
             pw.set_sensitive(false);
             set_message(&msg, default_msg(), false);
-            let (pw, unlock, checking, busy, show_state, watch_lockout, opened) = (pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), opened.clone());
+            let (w, pw, unlock, checking, busy, show_state, watch_lockout, opened) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), opened.clone());
             glib::spawn_future_local(async move {
                 // scrypt is slow on purpose (it makes guessing slow too): on a worker thread.
-                let r = vault::unlock_with_password(p).await;
+                let r = vault::unlock_with_password(p, || here(&w)).await;
                 busy.set(false);
                 checking.set_visible(false);
                 unlock.set_visible(true);
@@ -480,53 +488,78 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
         let s = submit.clone();
         unlock.connect_clicked(move |_| s());
     }
-    // Fingerprint: shown when it's on, the phone has one, and the password reminder isn't due.
-    let ask: Rc<dyn Fn()> = {
-        let (busy, checking, msg, opened, finger) = (busy.clone(), checking.clone(), msg.downgrade(), opened.clone(), finger.downgrade());
-        Rc::new(move || {
-            if busy.get() || ASKING.with(|a| a.get()) || vault::lockout_remaining() > 0 {
-                return;
-            }
-            if !finger.upgrade().is_some_and(|f| f.is_visible()) {
-                return;
-            }
-            ASKING.with(|a| a.set(true));
-            if let Some(m) = msg.upgrade() {
-                set_message(&m, t("Touch the fingerprint sensor"), false);
-            }
-            let (busy, checking, msg, opened) = (busy.clone(), checking.clone(), msg.clone(), opened.clone());
-            glib::spawn_future_local(async move {
-                expect_return();
-                let r = vault::unlock_with_biometric().await;
-                ASKING.with(|a| a.set(false));
-                if busy.get() {
-                    return;
-                }
-                checking.set_visible(false);
-                let Some(m) = msg.upgrade() else { return };
-                match r {
-                    vault::UnlockResult::NoKeyring => set_message(&m, t("Your finger is right, but this phone's keyring isn't answering. Try again, or use your password."), true),
-                    vault::UnlockResult::KeyGone => set_message(&m, t("Your finger is right, but the key behind it is gone from this phone's keyring. Use your password, then turn fingerprint unlock off and on in Settings."), true),
-                    vault::UnlockResult::Wrong => set_message(&m, t("Couldn't unlock with your fingerprint. Use your password."), true),
-                    other => opened(other),
-                }
-            });
-        })
-    };
-    {
-        let a = ask.clone();
-        finger.connect_clicked(move |_| a());
-    }
-    LOCK_FINGER.with(|l| l.replace(Some(ask.clone())));
+    let p = page(&sw, "lock");
+    // Fingerprint: shown when it's on, the phone has one, and the password reminder isn't due. Asked for while this
+    // page shows in the window in front.
     if vault::biometric_enabled() && !reminder_due {
-        let (finger, w2) = (finger.downgrade(), w.clone());
+        let said = Cell::new(false);
+        let ask = fprint::offer(&p, fprint::Page {
+            fingers: {
+                let busy = busy.clone();
+                Box::new(move || Some(vault::biometric_fingers()).filter(|_| vault::biometric_enabled() && !busy.get() && vault::lockout_remaining() == 0))
+            },
+            asking: {
+                let (finger, msg, busy) = (finger.downgrade(), msg.downgrade(), busy.clone());
+                Box::new(move |on| {
+                    let (Some(b), Some(m)) = (finger.upgrade(), msg.upgrade()) else { return };
+                    b.set_sensitive(!on);
+                    if !b.get_visible() || busy.get() || vault::lockout_remaining() > 0 {
+                        return;
+                    }
+                    if on {
+                        said.set(true);
+                        set_message(&m, t("Touch the fingerprint sensor"), false);
+                    } else if said.replace(false) {
+                        set_message(&m, default_msg(), false);
+                    }
+                })
+            },
+            answer: {
+                let (w, msg, finger, opened, busy) = (w.clone(), msg.downgrade(), finger.downgrade(), opened.clone(), busy.clone());
+                Box::new(move |a| {
+                    let (Some(m), Some(b)) = (msg.upgrade(), finger.upgrade()) else { return };
+                    match a {
+                        Answer::Match => {
+                            let (w, opened, busy, at) = (w.clone(), opened.clone(), busy.clone(), w.lock_count());
+                            glib::spawn_future_local(async move {
+                                let r = {
+                                    let _asking = AskingKeyring::new();
+                                    vault::unlock_with_biometric(|| w.lock_count() == at && here(&w) && cover::shown(w.widget()) && vault::lockout_remaining() == 0).await
+                                };
+                                if busy.get() && r != vault::UnlockResult::Ok {
+                                    return;
+                                }
+                                match r {
+                                    vault::UnlockResult::NoKeyring => set_message(&m, t("Your finger is right, but this phone's keyring isn't answering. Try again, or use your password."), true),
+                                    vault::UnlockResult::KeyGone => set_message(&m, t("Your finger is right, but the key behind it is gone from this phone's keyring. Use your password, then turn fingerprint unlock off and on in Settings."), true),
+                                    other => opened(other),
+                                }
+                            });
+                        }
+                        // A fingerprint added or removed since turning this on: the password is needed.
+                        Answer::Changed => {
+                            b.set_visible(false);
+                            glib::spawn_future_local(vault::disable_biometric());
+                            if !busy.get() {
+                                set_message(&m, t("A fingerprint was added to the phone, so fingerprint unlock was turned off. Use your password, then turn it on again in Settings."), true);
+                            }
+                        }
+                        Answer::Busy | Answer::Left => {}
+                        Answer::No => {
+                            if b.get_visible() && !busy.get() && vault::lockout_remaining() == 0 {
+                                set_message(&m, t("Couldn't unlock with your fingerprint. Use your password."), true);
+                            }
+                        }
+                    }
+                })
+            },
+        });
+        finger.connect_clicked(move |_| ask());
+        let finger = finger.downgrade();
         glib::spawn_future_local(async move {
             if fprint::available().await
                 && let Some(b) = finger.upgrade() {
                     b.set_visible(true);
-                    if w2.widget().is_active() {
-                        offer_fingerprint(&w2);
-                    }
                 }
         });
     }
@@ -534,11 +567,12 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
         let (w, msg) = (w.clone(), msg.clone());
         forgot.connect_clicked(move |b| forget_everything(&w, b, &msg));
     }
-    let p = page(&sw, "lock");
-    p.connect_unrealize(|_| {
-        LOCK_FINGER.with(|l| l.replace(None));
-    });
     p
+}
+
+/// `w` is still AuthCtrl's window (a closed one opens nothing any more).
+fn here(w: &Window) -> bool {
+    Window::current().is_some_and(|c| c.widget() == w.widget())
 }
 
 /// "Forgot password?": the password can't be recovered, so the only way on is a new, empty vault,
@@ -598,6 +632,7 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
     fc.append(&icon("auth-fingerprint-symbolic", 18, &[]));
     fc.append(&gtk::Label::new(Some(t("Use fingerprint"))));
     finger.set_child(Some(&fc));
+    crate::ui::fit::button(&finger);
     b.append(&finger);
     let working = spinner();
     working.set_visible(false);
@@ -607,6 +642,9 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
     d.set_close_response("cancel");
     // The dialog checks the password itself and only closes once it's right.
     d.set_prefer_wide_layout(false);
+    // Since the question came up: what was asked for before a lock isn't done after it.
+    let at = lock_count();
+    let same = move || lock_count() == at && vault::is_open();
     let on_confirmed: Rc<dyn Fn()> = Rc::new(on_confirmed);
     let on_cancel: Rc<dyn Fn()> = Rc::new(on_cancel);
     let busy = Rc::new(Cell::new(false));
@@ -635,19 +673,17 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
             let p = Zeroizing::new(pw.text().to_string());
             let (d2, pw, wrong, working, busy, ok) = (d2.clone(), pw.clone(), wrong.clone(), working.clone(), busy.clone(), ok.clone());
             glib::spawn_future_local(async move {
-                let good = vault::check_password(p).await;
+                let answer = vault::check_password(p, same).await;
                 busy.set(false);
                 working.set_visible(false);
                 pw.set_sensitive(true);
-                if good && !vault::is_open() {
-                    // Locked while the password was checked: what was asked for isn't done any more.
-                } else if good {
+                if answer == vault::Checked::Right {
                     if let Some(d) = d2.upgrade() {
                         d.set_close_response("done");
                         d.force_close();
                     }
                     ok();
-                } else {
+                } else if answer == vault::Checked::Wrong {
                     // Wrong passwords here count towards the wait too: say so when it started.
                     let left = vault::lockout_remaining();
                     wrong.set_label(&if left > 0 { f("Too many tries. Try again in {n} s", &[("n", &((left + 999) / 1000))]) } else { t("Wrong password").to_string() });
@@ -678,8 +714,24 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
             fb.connect_clicked(move |_| {
                 let (d2, ok, wrong) = (d2.clone(), ok.clone(), wrong.clone());
                 glib::spawn_future_local(async move {
-                    expect_return();
-                    if vault::check_biometric().await && vault::is_open() {
+                    // (For as long as the question is there, in front.)
+                    let asked = d2.clone();
+                    let front = move || same() && asked.upgrade().is_some_and(|d| d.is_mapped() && d.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active()));
+                    let answer = fprint::ask(Some(&vault::biometric_fingers()), front).await;
+                    if matches!(answer, Answer::Left | Answer::Busy) {
+                        return;
+                    }
+                    if answer == Answer::Changed {
+                        vault::disable_biometric().await;
+                    }
+                    let right = answer == Answer::Match && {
+                        let _asking = AskingKeyring::new();
+                        vault::check_biometric().await
+                    };
+                    if !same() {
+                        return;
+                    }
+                    if right {
                         if let Some(d) = d2.upgrade() {
                             d.set_close_response("done");
                             d.force_close();
@@ -693,6 +745,10 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
         });
     }
     d.present(Some(parent));
+}
+
+fn lock_count() -> u32 {
+    Window::current().map_or(0, |w| w.lock_count())
 }
 
 /// Current password, then the new one twice. The vault key stays the same; old backups keep
@@ -776,9 +832,10 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
         working.set_visible(true);
         let old = Zeroizing::new(cur.text().to_string());
         let (d, err, working, busy) = (d, err.clone(), working.clone(), busy.clone());
+        let at = lock_count();
         glib::spawn_future_local(async move {
-            let ok = vault::check_password(old).await;
-            if !ok {
+            let same = || lock_count() == at;
+            if vault::check_password(old, same).await != vault::Checked::Right {
                 busy.set(false);
                 working.set_visible(false);
                 let left = vault::lockout_remaining();
@@ -787,7 +844,7 @@ pub fn change_password(parent: &impl IsA<gtk::Widget>) {
                 d.set_can_close(true);
                 return;
             }
-            let saved = vault::change_password(next).await;
+            let saved = vault::change_password(next, same).await;
             busy.set(false);
             working.set_visible(false);
             d.set_can_close(true);

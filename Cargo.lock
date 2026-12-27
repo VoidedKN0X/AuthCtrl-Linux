@@ -90,6 +90,7 @@ dependencies = [
  "async-channel",
  "cbc",
  "cc",
+ "futures-util",
  "getrandom 0.4.4",
  "glib-build-tools",
  "gtk4",

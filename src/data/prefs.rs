@@ -315,8 +315,14 @@ fn from_file(r: super::kept::Read, dir: &std::path::Path) -> (Prefs, bool) {
 
 fn save(p: &Prefs) {
     let text = json::write(&J::Obj(p.to_json(true)), 2);
-    // If the phone's storage fails, the change stays in memory only, as on Android.
-    super::kept::save(&path(), text.as_bytes());
+    // If the phone's storage fails, the change stays in memory only, as on Android; it is said.
+    if !super::kept::save(&path(), text.as_bytes()) {
+        gtk::glib::idle_add_once(|| {
+            if super::vault::is_open() {
+                crate::ui::window::toast(crate::i18n::t("Couldn't save. Is the phone's storage full?"));
+            }
+        });
+    }
 }
 
 /// Changes the settings and saves them; screens showing them hear about it.

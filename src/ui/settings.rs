@@ -182,8 +182,8 @@ fn security_group(w: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
                         set_quietly(&r, ok);
                     }
                 });
-                let (w2, no) = (w.clone(), done.clone());
-                crate::ui::lock::reauth(w.widget(), t("Unlock with fingerprint"), move || crate::ui::lock::enable_biometric(&w2, done.clone()), move || no(false));
+                let (w2, no, at) = (w.clone(), done.clone(), w.lock_count());
+                crate::ui::lock::reauth(w.widget(), t("Unlock with fingerprint"), move || crate::ui::lock::enable_biometric(&w2, at, done.clone()), move || no(false));
             } else {
                 glib::spawn_future_local(vault::disable_biometric());
             }

@@ -14,6 +14,7 @@ pub mod clip;
 pub mod codes;
 pub mod edit;
 pub mod egg;
+pub mod fit;
 pub mod groups;
 pub mod home;
 pub mod iconpacks;

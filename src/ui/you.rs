@@ -54,7 +54,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
     let w2 = w.clone();
     foot.append(&wide_button("authctrl-heart-symbolic", t("Support AuthCtrl"), true, move || open_uri(w2.widget(), SPONSOR_URL)));
     foot.append(&gtk::Label::builder().label(t("Google-free · Telemetry-free · arm64").to_uppercase()).justify(gtk::Justification::Center).wrap(true).css_classes(["footer-badges"]).build());
-    foot.append(&gtk::Label::builder().label(f("AuthCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).css_classes(["mono", "dim-label"]).build());
+    foot.append(&gtk::Label::builder().label(f("AuthCtrl {version} · VKNXWorks", &[("version", &env!("CARGO_PKG_VERSION"))])).justify(gtk::Justification::Center).wrap(true).css_classes(["mono", "dim-label"]).build());
     col.append(&foot);
     sub_page(t("You"), &sw, &[])
 }
