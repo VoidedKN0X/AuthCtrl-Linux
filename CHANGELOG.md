@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-27)
+
+A message such as "This picture can't be used." now shows on the sheet that is open instead of behind it.
+
 ## v1.0.19 (2026-12-27)
 
 In a list longer than the screen, the codes further down could stand still and be out of date: after scrolling, a row kept the code (and the ring) it had when it came into view. Every row in view now moves on each second. Tapping an account always copied the right code, also before. If a site refused a code that you typed over, try again with this version. (Tried with 60 made-up accounts on a Fairphone 6 and on a PC with the phone's system, against codes worked out separately. The copied code was checked on the PC only.)
