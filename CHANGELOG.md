@@ -4,6 +4,12 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-27)
+
+In a list longer than the screen, the codes further down could stand still and be out of date: after scrolling, a row kept the code (and the ring) it had when it came into view. Every row in view now moves on each second. Tapping an account always copied the right code, also before. If a site refused a code that you typed over, try again with this version. (Tried with 60 made-up accounts on a Fairphone 6 and on a PC with the phone's system, against codes worked out separately. The copied code was checked on the PC only.)
+
+- A photo taken with the phone turned no longer lies on its side when you use it as an account's picture. Pictures set before stay as they are: choose the photo again.
+
 ## v1.0.18 (2026-12-27)
 
 Leaving Settings while AuthCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
