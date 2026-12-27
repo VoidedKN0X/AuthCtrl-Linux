@@ -307,7 +307,7 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
                 repeat.set_text("");
                 unlocked(&w);
                 if use_bio {
-                    enable_biometric(&w, w.lock_count(), Rc::new(|_| {}));
+                    enable_biometric(&w, w.lock_count(), || true, Rc::new(|_| {}));
                 }
             });
         })
@@ -340,9 +340,16 @@ fn unlocked(w: &Window) {
 
 // ---------------------------------------------------------------------------------------- fingerprint
 
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + Clone + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
+}
+
 /// Turns on fingerprint unlock: a fingerprint, then a fingerprint slot in the vault. Only after the password was typed; it
-/// ends when AuthCtrl is locked meanwhile (`at`: the lock count from before the password).
-pub fn enable_biometric(w: &Window, at: u32, done: Rc<dyn Fn(bool)>) {
+/// ends when AuthCtrl is locked meanwhile (`at`: the lock count from before the password), or the page isn't there any more (`stays`).
+pub fn enable_biometric(w: &Window, at: u32, stays: impl Fn() -> bool + 'static, done: Rc<dyn Fn(bool)>) {
     let w = w.clone();
     glib::spawn_future_local(async move {
         let Some(fingers) = fprint::fingers().await.filter(|f| !f.is_empty()) else {
@@ -352,7 +359,7 @@ pub fn enable_biometric(w: &Window, at: u32, done: Rc<dyn Fn(bool)>) {
         };
         w.toast(t("Touch the sensor to confirm"));
         // (A finger while another window is in front, or after a lock, turns nothing on.)
-        let ok = fprint::ask(Some(&fingers), || w.lock_count() == at && w.widget().is_active()).await == Answer::Match;
+        let ok = fprint::ask(Some(&fingers), || w.lock_count() == at && w.widget().is_active() && stays()).await == Answer::Match;
         if w.lock_count() != at {
             return done(false);
         }

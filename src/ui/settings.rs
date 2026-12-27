@@ -39,7 +39,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
     };
     render();
     {
-        let render = render.clone();
+        let (render, sw) = (render.clone(), sw.downgrade());
         // Only what changes rows' shape (a switch that shows another row, fingerprint on or off).
         let last = std::cell::RefCell::new(shape());
         window::subscribe(&body, move |c| {
@@ -47,7 +47,13 @@ pub fn page(w: &Window) -> adw::NavigationPage {
                 let now = shape();
                 if *last.borrow() != now {
                     last.replace(now);
+                    // (The new rows stand where the old ones stood, not at the top of the page.)
+                    let at = sw.upgrade().map(|s| s.vadjustment());
+                    let y = at.as_ref().map_or(0.0, |a| a.value());
                     render();
+                    if let Some(a) = at {
+                        glib::idle_add_local_once(move || a.set_value(y));
+                    }
                 }
             }
         });
@@ -182,8 +188,8 @@ fn security_group(w: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
                         set_quietly(&r, ok);
                     }
                 });
-                let (w2, no, at) = (w.clone(), done.clone(), w.lock_count());
-                crate::ui::lock::reauth(w.widget(), t("Unlock with fingerprint"), move || crate::ui::lock::enable_biometric(&w2, at, done.clone()), move || no(false));
+                let (w2, no, at, stays) = (w.clone(), done.clone(), w.lock_count(), crate::ui::lock::page_stays(&w));
+                crate::ui::lock::reauth(w.widget(), t("Unlock with fingerprint"), move || crate::ui::lock::enable_biometric(&w2, at, stays.clone(), done.clone()), move || no(false));
             } else {
                 glib::spawn_future_local(vault::disable_biometric());
             }
