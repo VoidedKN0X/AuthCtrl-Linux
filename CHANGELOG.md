@@ -4,6 +4,12 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-27)
+
+Leaving Settings while AuthCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
+
+- Turning fingerprint unlock on or off no longer moves the Settings page.
+
 ## v1.0.17 (2026-12-27)
 
 - After unlocking with a fingerprint the app now also locks when you leave it within a few seconds; before, it could stay open in the background for a while. Found in our own tests.
