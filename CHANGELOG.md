@@ -4,6 +4,20 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-27)
+
+- After unlocking with a fingerprint the app now also locks when you leave it within a few seconds; before, it could stay open in the background for a while. Found in our own tests.
+- When the app locks while the file window of an export is open, nothing is written any more and the file you chose stays as it was.
+
+**Better:**
+
+- Pages no longer run off the screen with very large text in German and French, buttons show their whole text, and longer names and descriptions of settings aren't cut off after two lines.
+- The corners of a long message no longer cut into its words.
+
+Security: stricter checks when you change the password, show a secret or a QR code, export without encryption or turn on the fingerprint.
+
+Tried on a Fairphone 6 with made-up accounts and a stand-in fingerprint reader, with the update from 1.0.16: the vault file, the codes and the settings stay the same, and a changed password works. On a PC with the phone's system: backups and exports of 1.0.16 and Aegis files restored, the app ended in the middle of a password change, a full disk, French. Not tried with a real finger or a real camera.
+
 ## v1.0.16 (2026-12-26)
 
 Turning on the fingerprint asks for your password first now, so that nobody else can add a finger as a way in. The question goes away when the app locks. Read in the code and tried with a stand-in reader; a real finger was not tried.
