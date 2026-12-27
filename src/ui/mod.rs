@@ -26,6 +26,7 @@ pub mod in_front;
 pub mod lock;
 pub mod ring;
 pub mod scan;
+pub mod says;
 pub mod settings;
 pub mod transfer;
 pub mod vault_tab;
