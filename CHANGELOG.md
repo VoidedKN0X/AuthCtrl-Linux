@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.21 (2026-12-28)
+
+Large text: a code's line no longer makes the page wider than the screen, the page with the QR codes for another phone scrolls instead of leaving the code below the screen, and long answers of a question take a second line. If you close the keyring's password prompt, it now comes up again the next time you use or turn on the fingerprint; before, that only worked after a new start. The key for the fingerprint is read back from the keyring before it is used. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in AuthCtrl. Tested on a PC with the phone's system and a stand-in fingerprint reader: the closed prompt, the fingerprint off and on, large text. On a Fairphone 6: the update from 1.0.20 with an account in it, with a change of the password and a restart. A real finger was not tried.
+
 ## v1.0.20 (2026-12-27)
 
 A message such as "This picture can't be used." now shows on the sheet that is open instead of behind it.
