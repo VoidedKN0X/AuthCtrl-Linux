@@ -6,7 +6,7 @@
 
 AuthCtrl makes the six-digit codes websites ask for when you sign in with two-factor authentication (2FA). Scan the QR code a site shows, and AuthCtrl keeps the account in a vault encrypted with your password, with optional fingerprint unlock. It never goes online, backs up to a folder you choose, and reads and writes the same vault format as [Aegis](https://github.com/beemdevelopment/Aegis), so you can move between AuthCtrl (Linux or Android), Aegis and back whenever you like.
 
-A native Rust + GTK4/libadwaita app for postmarketOS / Alpine with Phosh, built and tested on the Fairphone 6: the Linux version of the Android app [AuthCtrl](https://github.com/VoidedKN0X/AuthCtrl) 0.2.0, with the same features, wording and Ctrl Tonal look (AuthCtrl's colour is amber). Part of the VKNXWorks Ctrl series.
+A native Rust + GTK4/libadwaita app for postmarketOS / Alpine with Phosh, built and tested on the Fairphone 6: the Linux version of the Android app [AuthCtrl](https://github.com/VoidedKN0X/AuthCtrl), with the same features, wording and Ctrl Tonal look (AuthCtrl's colour is amber). Part of the VKNXWorks Ctrl series.
 
 AuthCtrl is an independent app; it is not affiliated with or endorsed by Aegis Authenticator or Beem Development.
 
