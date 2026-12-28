@@ -38,9 +38,12 @@ rqrr = "0.11"
 qrcodegen = "1.8"
 # Icon packs are ZIP files.
 miniz_oxide = "0.8"
+# (guard.rs, the file the Ctrl apps share, keeps its marks with these.)
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 # The keyring (fingerprint unlock's key), as in every Ctrl app.
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
-tokio = { version = "1", default-features = false, features = ["rt", "time"] }
+tokio = { version = "1", default-features = false, features = ["macros", "rt", "sync", "time"] }
 async-channel = "2"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 

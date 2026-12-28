@@ -9,35 +9,21 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
+use super::guard::Secret;
 use zeroize::Zeroize;
 
 static CACHE: Mutex<Option<HashMap<&'static str, [u8; 32]>>> = Mutex::new(None);
 
 pub const BIOMETRIC: &str = "vault-biometric";
 
-fn attrs(kind: &str) -> HashMap<&str, &str> {
-    HashMap::from([("application", crate::app_id()), ("kind", kind)])
-}
-
 fn label(kind: &str) -> String {
     format!("AuthCtrl {kind}")
 }
 
-/// The keyring, unlocked. Err: it didn't answer or stayed locked, so nothing is known about what it
-/// holds.
-async fn keyring() -> Result<oo7::Keyring, ()> {
-    let kr = oo7::Keyring::new().await.map_err(|_| ())?;
-    kr.unlock().await.map_err(|_| ())?;
-    if kr.is_locked().await.map_err(|_| ())? { Err(()) } else { Ok(kr) }
-}
-
-/// The item [kind] as it is stored. Ok(None): the keyring answered and has none.
-async fn read(kr: &oo7::Keyring, kind: &str) -> Result<Option<Vec<u8>>, ()> {
-    let items = kr.search_items(&attrs(kind)).await.map_err(|_| ())?;
-    match items.first() {
-        Some(i) => Ok(Some(i.secret().await.map_err(|_| ())?.to_vec())),
-        None => Ok(None),
-    }
+/// The keyring item [kind] of this app, through the series' one keyring function. Ok(None): the keyring
+/// answered and has none (or it's done). Err: it didn't answer, stayed locked or refused.
+async fn keyring(kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    super::guard::keyring(crate::app_id(), kind, what).await
 }
 
 /// Runs [fut] on a runtime of its own; a keyring that doesn't answer (a prompt nobody sees, a
@@ -79,8 +65,7 @@ pub fn get(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
         return Ok(key);
     }
     let key = block(async move {
-        let kr = keyring().await?;
-        if let Some(b) = read(&kr, kind).await? {
+        if let Some(b) = keyring(kind, Secret::GetKey).await? {
             return Ok(as_key(&b));
         }
         if !create {
@@ -88,9 +73,9 @@ pub fn get(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
         }
         let k = authcore::crypto::random::<32>();
         let v = authcore::codec::b64::encode(&k);
-        kr.create_item(&label(kind), &attrs(kind), v.into_bytes(), true).await.map_err(|_| ())?;
-        // Only used once it's safely in the keyring.
-        match read(&kr, kind).await?.as_deref().and_then(as_key) {
+        // Never in the place of one that is there, and only used once it reads back.
+        keyring(kind, Secret::PutNew { label: label(kind), value: v.into_bytes() }).await?;
+        match keyring(kind, Secret::GetKey).await?.as_deref().and_then(as_key) {
             Some(back) if back == k => Ok(Some(k)),
             _ => Err(()),
         }
@@ -114,7 +99,7 @@ pub fn delete(kind: &'static str) {
         let _ = std::fs::remove_file(dir.join(kind));
         return;
     }
-    let _ = block(async move { keyring().await?.delete(&attrs(kind)).await.map_err(|_| ()) });
+    let _ = block(async move { keyring(kind, Secret::Delete).await });
 }
 
 /// Locking: the key leaves memory too (it comes back from the keyring when needed).

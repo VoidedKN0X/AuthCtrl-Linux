@@ -350,6 +350,8 @@ pub fn page_stays(win: &Window) -> impl Fn() -> bool + Clone + 'static {
 /// Turns on fingerprint unlock: a fingerprint, then a fingerprint slot in the vault. Only after the password was typed; it
 /// ends when AuthCtrl is locked meanwhile (`at`: the lock count from before the password), or the page isn't there any more (`stays`).
 pub fn enable_biometric(w: &Window, at: u32, stays: impl Fn() -> bool + 'static, done: Rc<dyn Fn(bool)>) {
+    // (Closed once, the keyring's own password prompt comes back when somebody asks for something that needs it.)
+    crate::data::guard::ask_again();
     let w = w.clone();
     glib::spawn_future_local(async move {
         let Some(fingers) = fprint::fingers().await.filter(|f| !f.is_empty()) else {
@@ -530,6 +532,7 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
                             let (w, opened, busy, at) = (w.clone(), opened.clone(), busy.clone(), w.lock_count());
                             glib::spawn_future_local(async move {
                                 let r = {
+                                    crate::data::guard::ask_again();
                                     let _asking = AskingKeyring::new();
                                     vault::unlock_with_biometric(|| w.lock_count() == at && here(&w) && cover::shown(w.widget()) && vault::lockout_remaining() == 0).await
                                 };
@@ -595,6 +598,7 @@ fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label) {
                 set_message(&msg, t("Couldn't show the screen lock prompt"), true);
                 return;
             }
+            crate::data::guard::ask_again();
             if !vault::wipe().await {
                 set_message(&msg, t("Not everything could be deleted. Try again."), true);
                 return;
@@ -732,6 +736,7 @@ pub fn reauth(parent: &impl IsA<gtk::Widget>, title: &str, on_confirmed: impl Fn
                         vault::disable_biometric().await;
                     }
                     let right = answer == Answer::Match && {
+                        crate::data::guard::ask_again();
                         let _asking = AskingKeyring::new();
                         vault::check_biometric().await
                     };

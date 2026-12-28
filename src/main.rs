@@ -156,6 +156,9 @@ fn lock_with_the_phone() {
 }
 
 fn main() -> glib::ExitCode {
+    // The main thread owns the main context from here on: a thread that is ready before run() starts would take it otherwise, and the app wouldn't open.
+    let context = gtk::glib::MainContext::default();
+    let _main = context.acquire();
     harden_process();
     let mut args: Vec<String> = std::env::args().collect();
     gio::resources_register_include!("authctrl.gresource").expect("bundled resources");
