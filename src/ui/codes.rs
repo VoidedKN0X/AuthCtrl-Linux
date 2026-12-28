@@ -540,10 +540,14 @@ impl Codes {
         if !e.issuer.trim().is_empty() && !e.name.trim().is_empty() {
             mid.append(&gtk::Label::builder().label(&e.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build());
         }
-        // A long code at a large text size wraps at its middle space instead of widening the screen.
-        let code = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::Word).css_classes(["code-readout"]).build();
+        // A long code at a large text size wraps at its middle space instead of widening the screen; one of eight letters has
+        // no space and goes on in a next line, without a hyphen, which would look like part of the code.
+        let code = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["code-readout"]).build();
+        let plain = gtk::pango::AttrList::new();
+        plain.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+        code.set_attributes(Some(&plain));
         mid.append(&code);
-        let next = gtk::Label::builder().xalign(0.0).css_classes(["code-next"]).visible(false).build();
+        let next = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["code-next"]).visible(false).build();
         mid.append(&next);
         card.append(&mid);
         // The end of the row: the ring, the pause sign, HOTP's next-code button or the drag handle.

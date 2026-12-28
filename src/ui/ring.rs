@@ -115,8 +115,9 @@ mod qr_imp {
 
     impl WidgetImpl for Qr {
         fn measure(&self, _o: gtk::Orientation, _for: i32) -> (i32, i32, i32, i32) {
-            // A square as big as fits (up to the clamp's 360), never less than 160.
-            (160, 320, -1, -1)
+            // A square as big as fits (up to the clamp's 360), never less than 280 (its page scrolls): smaller, a code
+            // with ten accounts can't be scanned.
+            (280, 320, -1, -1)
         }
 
         fn snapshot(&self, s: &gtk::Snapshot) {
