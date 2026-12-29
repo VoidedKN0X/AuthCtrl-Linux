@@ -20,7 +20,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
     let card = hbox(16);
     card.set_margin_top(10);
     card.set_margin_bottom(14);
-    let tile = gtk::Box::builder().css_classes(["avatar-tile"]).valign(gtk::Align::Center).build();
+    let tile = gtk::Box::builder().css_classes(["avatar-tile"]).hexpand(false).valign(gtk::Align::Center).build();
     let i = icon("authctrl-key-symbolic", 30, &[]);
     i.set_hexpand(true);
     tile.append(&i);

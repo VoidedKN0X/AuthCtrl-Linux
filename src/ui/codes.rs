@@ -186,6 +186,20 @@ pub fn view(w: &Window) -> gtk::Widget {
     col.append(&list);
     let clamp = adw::Clamp::builder().maximum_size(640).tightening_threshold(600).child(&col).build();
     let scrolled = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build();
+    // (A phone on its side leaves little height here: then only the words, right below the field
+    // and at its left, beside the tabs and not behind them.)
+    let nm = no_match.clone();
+    scrolled.vadjustment().connect_page_size_notify(move |a| {
+        let (nm, low) = (nm.clone(), a.page_size() < 260.0);
+        glib::idle_add_local_once(move || {
+            if let Some(tile) = nm.first_child() {
+                tile.set_visible(!low);
+            }
+            nm.set_margin_top(if low { 0 } else { 32 });
+            nm.set_margin_start(if low { 20 } else { 32 });
+            nm.set_halign(if low { gtk::Align::Start } else { gtk::Align::Center });
+        });
+    });
 
     let pages = gtk::Stack::builder().vexpand(true).build();
     pages.add_named(&scrolled, Some("list"));

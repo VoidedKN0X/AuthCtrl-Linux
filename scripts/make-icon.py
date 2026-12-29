@@ -15,10 +15,16 @@ y0, y1 = S * 18 / 108, S * 90 / 108
 for y in range(S):
     f = min(1, max(0, (y - y0) / (y1 - y0)))
     d.line([(0, y), (S, y)], fill=tuple(round(top[i] + (bot[i] - top[i]) * f) for i in range(3)) + (255,))
-# The adaptive icon's foreground is 108 units with the safe zone in the middle 72: scale it so the
-# 108-unit layer covers the whole tile, as a launcher shows it.
-obj = Image.open(src).convert('RGBA').resize((S, S), Image.LANCZOS)
-tile.alpha_composite(obj)
+# The key (without its shadow) is made 74 % of the tile wide and centred from left to right; its
+# height in the tile is the launcher's, whose middle is at 54 of 108 units.
+obj = Image.open(src).convert('RGBA')
+u = obj.width / 108
+solid = Image.merge('RGB', obj.split()[:3]).convert('L').point(lambda v: 255 if v > 110 else 0)
+solid.paste(0, mask=obj.getchannel('A').point(lambda v: 0 if v > 200 else 255))
+left, _, right, _ = solid.getbbox()
+side = (right - left) / 0.74
+x, y = (left + right - side) / 2, 54 * u - side / 2
+tile.alpha_composite(obj.resize((S, S), Image.LANCZOS, box=(x, y, x + side, y + side)))
 m = Image.new('L', (S, S), 0)
 ImageDraw.Draw(m).rounded_rectangle([0, 0, S - 1, S - 1], radius=58 * 4, fill=255)
 tile.putalpha(m)

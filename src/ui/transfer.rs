@@ -101,6 +101,12 @@ fn content(_w: &Window, uuids: &[String], google: bool) -> gtk::Widget {
         carousel.append(&pg);
     }
     b.append(&carousel);
+    let c = carousel.downgrade();
+    crate::ui::pinch::edge(&b, move |on| {
+        if let Some(c) = c.upgrade() {
+            c.set_interactive(on);
+        }
+    });
     let nav = hbox(16);
     nav.set_halign(gtk::Align::Center);
     nav.set_margin_top(16);
