@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-29)
+
+Short messages such as "Code copied" stay on one line; at normal text size this one stood on two. Seen on a Fairphone 6 and gone there, at normal and double text size; the update from 1.0.22 with a password, a change of the password and a restart were checked there too.
+
 ## v1.0.22 (2026-12-29)
 
 Long notes: when you typed past the bottom of the screen in the note of an account, the page stayed where it was and you no longer saw what you wrote. Now the page follows the line you type. Ordering accounts: the handle follows your drag over the whole list, also over several rows and while the list scrolls along at the top or bottom. In a low window (the phone on its side, with the keyboard open) the big title and the groups step aside, so what you type and the first codes stay readable. Tested on a PC with the phone's system, at normal and double text size; typing a long note and the update from 1.0.21 with a password, a change of the password and a restart were also checked on a Fairphone 6. Not tried: ordering with a real finger, and typing with the phone's own keyboard while it lies on its side.
