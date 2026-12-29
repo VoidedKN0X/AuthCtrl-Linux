@@ -155,6 +155,8 @@ pub fn view(w: &Window) -> gtk::Widget {
     let done = square("object-select-symbolic", t("Done reordering"));
     done.set_visible(false);
     let (head, title) = crate::ui::home::tab_title(w, t("Your codes"), &[search_btn.upcast_ref(), sort_btn.upcast_ref(), add_btn.upcast_ref(), done.upcast_ref()]);
+    // (With the keyboard open on a phone on its side the search field stands at the top.)
+    crate::ui::room::only_with(w.widget(), &head);
     root.append(&head);
     let hint = gtk::Label::builder().label(t("Touch and hold the handle of an account, then drag it to its new place. Tap the check mark when you're done.")).wrap(true).xalign(0.0).css_classes(["dim-label", "caption"]).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
     root.append(&hint);
