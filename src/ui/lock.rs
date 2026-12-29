@@ -410,7 +410,7 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
     let lockout_msg = |ms: i64| f("Too many tries. Try again in {n} s", &[("n", &((ms + 999) / 1000))]);
     let default_msg = move || if reminder_due && vault::biometric_enabled() { t("Time to type your password, so you don't forget it. The fingerprint works again after this.") } else { t("Enter your password to see your codes") };
     let show_state: Rc<dyn Fn()> = {
-        let (msg, pw, unlock) = (msg.downgrade(), pw.downgrade(), unlock.downgrade());
+        let (msg, pw, unlock, busy) = (msg.downgrade(), pw.downgrade(), unlock.downgrade(), busy.clone());
         Rc::new(move || {
             let (Some(msg), Some(pw), Some(unlock)) = (msg.upgrade(), pw.upgrade(), unlock.upgrade()) else { return };
             let left = vault::lockout_remaining();
@@ -419,8 +419,8 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
                 pw.set_sensitive(false);
                 unlock.set_sensitive(false);
             } else {
-                pw.set_sensitive(true);
-                unlock.set_sensitive(!pw.text().is_empty());
+                pw.set_sensitive(!busy.get());
+                unlock.set_sensitive(!busy.get() && !pw.text().is_empty());
             }
         })
     };
@@ -459,22 +459,24 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
         }
     };
     let submit: Rc<dyn Fn()> = {
-        let (w, pw, unlock, checking, busy, show_state, watch_lockout, msg, opened) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), msg.clone(), opened.clone());
+        let (w, pw, unlock, checking, busy, show_state, watch_lockout, msg, opened, forgot) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), msg.clone(), opened.clone(), forgot.clone());
         Rc::new(move || {
             if busy.get() || pw.text().is_empty() || vault::lockout_remaining() > 0 {
                 return;
             }
             busy.set(true);
+            forgot.set_sensitive(false);
             let p = Zeroizing::new(pw.text().to_string());
             unlock.set_visible(false);
             checking.set_visible(true);
             pw.set_sensitive(false);
             set_message(&msg, default_msg(), false);
-            let (w, pw, unlock, checking, busy, show_state, watch_lockout, opened) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), opened.clone());
+            let (w, pw, unlock, checking, busy, show_state, watch_lockout, opened, forgot) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), opened.clone(), forgot.clone());
             glib::spawn_future_local(async move {
                 // scrypt is slow on purpose (it makes guessing slow too): on a worker thread.
                 let r = vault::unlock_with_password(p, || here(&w)).await;
                 busy.set(false);
+                forgot.set_sensitive(true);
                 checking.set_visible(false);
                 unlock.set_visible(true);
                 if r == vault::UnlockResult::Ok {
@@ -574,8 +576,20 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
         });
     }
     {
-        let (w, msg) = (w.clone(), msg.clone());
-        forgot.connect_clicked(move |b| forget_everything(&w, b, &msg));
+        let (w, msg, show_state) = (w.clone(), msg.clone(), show_state.clone());
+        // Nothing can be typed or tapped here while the phone's own prompt is there.
+        let (pw, b, finger) = (pw.downgrade(), forgot.downgrade(), finger.downgrade());
+        let asking: Rc<dyn Fn(bool)> = Rc::new(move |on| {
+            let (Some(pw), Some(b), Some(finger)) = (pw.upgrade(), b.upgrade(), finger.upgrade()) else { return };
+            busy.set(on);
+            if on {
+                pw.set_text("");
+            }
+            b.set_sensitive(!on);
+            finger.set_sensitive(!on);
+            show_state();
+        });
+        forgot.connect_clicked(move |b| forget_everything(&w, b, &msg, &asking));
     }
     p
 }
@@ -585,17 +599,37 @@ fn here(w: &Window) -> bool {
     Window::current().is_some_and(|c| c.widget() == w.widget())
 }
 
+/// True once the phone's own password was given (its polkit prompt), so that someone who merely holds the unlocked
+/// phone can't delete the vault, and AuthCtrl stayed locked all the while.
+async fn owner_agrees(w: &Window, msg: &gtk::Label, asking: &dyn Fn(bool)) -> bool {
+    let at = w.lock_count();
+    // (A finger may have opened it while the question was there.)
+    let locked = || !vault::is_open() && w.lock_count() == at && here(w) && msg.is_mapped();
+    if !locked() {
+        return false;
+    }
+    asking(true);
+    set_message(msg, t("Confirm with your phone's password"), false);
+    let yes = phone_password().await;
+    asking(false);
+    // (Or while the prompt was there; locked again, it asks anew.)
+    if !locked() {
+        return false;
+    }
+    if !yes {
+        set_message(msg, t("Couldn't confirm it's you. Nothing was deleted."), true);
+    }
+    yes
+}
+
 /// "Forgot password?": the password can't be recovered, so the only way on is a new, empty vault,
 /// after a confirmation and the phone's own password (polkit, as ClockCtrl does).
-fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label) {
-    let (w, msg) = (w.clone(), msg.clone());
+fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label, asking: &Rc<dyn Fn(bool)>) {
+    let (w, msg, asking) = (w.clone(), msg.clone(), asking.clone());
     cover::own(|| confirm(anchor, t("Start over with an empty vault?"), t("Your password can't be recovered: without it nobody, including you, can open the vault. The only way on is to delete the vault with every account in it and start again. Backups in your backup folder stay, but they need the old password too. If your phone has a screen lock, you'll confirm with it first."), t("Delete everything"), true, move || {
-        let (w, msg) = (w.clone(), msg.clone());
+        let (w, msg, asking) = (w.clone(), msg.clone(), asking.clone());
         glib::spawn_future_local(async move {
-            // The phone's own password first (its polkit prompt), so that someone who merely holds
-            // the unlocked phone can't delete the vault.
-            if !phone_password().await {
-                set_message(&msg, t("Couldn't show the screen lock prompt"), true);
+            if !owner_agrees(&w, &msg, &*asking).await {
                 return;
             }
             crate::data::guard::ask_again();

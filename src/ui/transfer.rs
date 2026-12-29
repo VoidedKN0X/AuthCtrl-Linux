@@ -34,7 +34,12 @@ pub fn page(w: &Window, uuids: Vec<String>, google: bool) -> adw::NavigationPage
                 if let Some(h) = h2.upgrade() {
                     // (Large text or a phone on its side: the code stood below the screen.)
                     let c = content(&w3, &uuids, google);
-                    h.append(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&c).build());
+                    let sw = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).focusable(true).child(&c).build();
+                    h.append(&sw);
+                    // The focus went with the question: without it here, Escape reached nothing.
+                    glib::idle_add_local_once(move || {
+                        sw.grab_focus();
+                    });
                 }
             },
             move || {
