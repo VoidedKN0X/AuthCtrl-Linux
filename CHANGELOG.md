@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-29)
+
+Long notes: when you typed past the bottom of the screen in the note of an account, the page stayed where it was and you no longer saw what you wrote. Now the page follows the line you type. Ordering accounts: the handle follows your drag over the whole list, also over several rows and while the list scrolls along at the top or bottom. In a low window (the phone on its side, with the keyboard open) the big title and the groups step aside, so what you type and the first codes stay readable. Tested on a PC with the phone's system, at normal and double text size; typing a long note and the update from 1.0.21 with a password, a change of the password and a restart were also checked on a Fairphone 6. Not tried: ordering with a real finger, and typing with the phone's own keyboard while it lies on its side.
+
 ## v1.0.21 (2026-12-28)
 
 Large text: a code's line no longer makes the page wider than the screen, the page with the QR codes for another phone scrolls instead of leaving the code below the screen, and long answers of a question take a second line. If you close the keyring's password prompt, it now comes up again the next time you use or turn on the fingerprint; before, that only worked after a new start. The key for the fingerprint is read back from the keyring before it is used. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in AuthCtrl. Tested on a PC with the phone's system and a stand-in fingerprint reader: the closed prompt, the fingerprint off and on, large text. On a Fairphone 6: the update from 1.0.20 with an account in it, with a change of the password and a restart. A real finger was not tried.
