@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.25" date="2026-12-29">
+      <description>
+        <p>"Forgot password?" could delete the vault although it had just been opened: that happened when you opened AuthCtrl with your fingerprint while the phone's own password question was still there, and then answered it. Now the vault only goes when AuthCtrl stayed locked the whole time. The lock page says what it waits for, and that nothing was deleted when you say no. With a real keyboard, Escape leaves the page with the export codes. Tested on a phone with a stand-in for the fingerprint reader and for the phone's password question, not with a real finger.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.25</url>
+    </release>
     <release version="1.0.24" date="2026-12-29">
       <description>
         <p>A swipe from the left edge now leaves the page with the export codes; it went back one code instead. "Nothing matches" fits on the screen when the phone is on its side. The symbol in the first card on the You page keeps its square. The key in the app icon is larger and in the middle.</p>

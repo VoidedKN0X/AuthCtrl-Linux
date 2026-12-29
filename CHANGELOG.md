@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.25 (2026-12-29)
+
+"Forgot password?" could delete the vault although it had just been opened: that happened when you opened AuthCtrl with your fingerprint while the phone's own password question was still there, and then answered it. Now the vault only goes when AuthCtrl stayed locked the whole time. The lock page says what it waits for, and that nothing was deleted when you say no. With a real keyboard, Escape leaves the page with the export codes. Tested on a phone with a stand-in for the fingerprint reader and for the phone's password question, not with a real finger.
+
 ## v1.0.24 (2026-12-29)
 
 A swipe from the left edge now leaves the page with the export codes; it went back one code instead. "Nothing matches" fits on the screen when the phone is on its side. The symbol in the first card on the You page keeps its square. The key in the app icon is larger and in the middle.
