@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-29)
+
+A swipe from the left edge now leaves the page with the export codes; it went back one code instead. "Nothing matches" fits on the screen when the phone is on its side. The symbol in the first card on the You page keeps its square. The key in the app icon is larger and in the middle.
+
 ## v1.0.23 (2026-12-29)
 
 Short messages such as "Code copied" stay on one line; at normal text size this one stood on two. Seen on a Fairphone 6 and gone there, at normal and double text size; the update from 1.0.22 with a password, a change of the password and a restart were checked there too.
