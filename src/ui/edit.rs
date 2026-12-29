@@ -138,6 +138,7 @@ pub fn page(w: &Window, uuid: Option<String>) -> adw::NavigationPage {
     col.append(&fav_list);
     let note = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).accepts_tab(false).css_classes(["note-edit"]).height_request(72).top_margin(12).bottom_margin(12).left_margin(14).right_margin(14).build();
     note.update_property(&[gtk::accessible::Property::Label(t("Note"))]);
+    crate::ui::widgets::follows_cursor(&note);
     let note_frame = gtk::Frame::builder().child(&note).css_classes(["note-frame"]).build();
     col.append(&field(t("Note"), &note_frame, None));
     let error = label("", &["error-text"]);
