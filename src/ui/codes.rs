@@ -142,7 +142,9 @@ fn list_settings() -> (SortOrder, bool, bool) {
 struct Drag {
     uuid: String,
     start_index: usize,
-    start_y: f64,
+    /// The finger, from the top of the list's window, and whether it moved yet.
+    finger: f64,
+    moved: bool,
 }
 
 pub fn view(w: &Window) -> gtk::Widget {
@@ -163,7 +165,11 @@ pub fn view(w: &Window) -> gtk::Widget {
     chips.set_margin_start(20);
     chips.set_margin_end(20);
     let chips_scroll = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&chips).margin_top(6).margin_bottom(6).visible(false).build();
-    root.append(&chips_scroll);
+    // (Its own box: whether there are groups at all is said by the chips' own visibility.)
+    let chips_room = vbox(0);
+    chips_room.append(&chips_scroll);
+    crate::ui::room::only_with(w.widget(), &chips_room);
+    root.append(&chips_room);
 
     let col = vbox(0);
     col.set_margin_top(4);
@@ -365,7 +371,9 @@ pub fn view(w: &Window) -> gtk::Widget {
     CURRENT.with(|cur| cur.replace(Rc::downgrade(&c)));
     let _ = crate::ui::release::tie(&root, c.clone());
     c.rebuild();
-    root.upcast()
+    // (Asks for no height itself: with the keyboard open on its side the title, the field and the chips together would
+    // keep the window higher than the screen, and the chips would never step aside. With room it changes nothing.)
+    gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vscrollbar_policy(gtk::PolicyType::External).child(&root).build().upcast()
 }
 
 thread_local! {
@@ -658,9 +666,9 @@ impl Codes {
                 c.drag_begin(&uuid, g, y);
             });
             let wc = Rc::downgrade(self);
-            drag.connect_drag_update(move |_, _, dy| {
+            drag.connect_drag_update(move |g, _, _| {
                 if let Some(c) = wc.upgrade() {
-                    c.drag_update(dy);
+                    c.drag_update(g);
                 }
             });
             let wc = Rc::downgrade(self);
@@ -1044,18 +1052,47 @@ impl Codes {
     fn drag_begin(self: &Rc<Self>, uuid: &str, g: &gtk::GestureDrag, y: f64) {
         let rows = self.rows.borrow().clone();
         let Some(i) = rows.iter().position(|r| r.entry.uuid == uuid) else { return };
-        let card = &rows[i].card;
-        let start_y = g.widget().and_then(|h| h.compute_point(&self.list, &gtk::graphene::Point::new(0.0, y as f32))).map(|p| p.y() as f64).unwrap_or(0.0);
-        card.add_css_class("dragging");
+        let Some(finger) = self.finger(g, y) else { return };
+        rows[i].card.add_css_class("dragging");
         if prefs::get().haptics {
             crate::app::haptic(crate::haptic::FIRM);
         }
-        self.drag.replace(Some(Drag { uuid: uuid.to_string(), start_index: i, start_y }));
+        self.drag.replace(Some(Drag { uuid: uuid.to_string(), start_index: i, finger, moved: false }));
+        // Near the top or bottom edge the list scrolls along, also while the finger keeps still.
+        let wc = Rc::downgrade(self);
+        self.scrolled.add_tick_callback(move |sc, _| {
+            let Some(c) = wc.upgrade() else { return glib::ControlFlow::Break };
+            let Some((y, moved)) = c.drag.borrow().as_ref().map(|d| (d.finger, d.moved)) else { return glib::ControlFlow::Break };
+            let adj = sc.vadjustment();
+            let step = if !moved { 0.0 } else if y < 80.0 { -6.0 } else if y > sc.height() as f64 - 80.0 { 6.0 } else { 0.0 };
+            let before = adj.value();
+            adj.set_value(before + step);
+            if adj.value() != before {
+                c.drag_place();
+            }
+            glib::ControlFlow::Continue
+        });
     }
 
-    fn drag_update(self: &Rc<Self>, dy: f64) {
-        let Some((uuid, start_y)) = self.drag.borrow().as_ref().map(|d| (d.uuid.clone(), d.start_y)) else { return };
-        let y = start_y + dy;
+    /// Where the finger is, from the top of the list's window. The handle it went down on moves along with its row and with
+    /// the scrolling, so a distance measured on the handle isn't the finger's.
+    fn finger(&self, g: &gtk::GestureDrag, y: f64) -> Option<f64> {
+        g.widget()?.compute_point(&self.scrolled, &gtk::graphene::Point::new(0.0, y as f32)).map(|p| p.y() as f64)
+    }
+
+    fn drag_update(self: &Rc<Self>, g: &gtk::GestureDrag) {
+        let Some(y) = g.start_point().zip(g.offset()).and_then(|(start, by)| self.finger(g, start.1 + by.1)) else { return };
+        if let Some(d) = self.drag.borrow_mut().as_mut() {
+            d.finger = y;
+            d.moved = true;
+        }
+        self.drag_place();
+    }
+
+    /// The dragged row goes to where the finger is.
+    fn drag_place(self: &Rc<Self>) {
+        let Some((uuid, finger)) = self.drag.borrow().as_ref().map(|d| (d.uuid.clone(), d.finger)) else { return };
+        let Some(y) = self.scrolled.compute_point(&self.list, &gtk::graphene::Point::new(0.0, finger as f32)).map(|p| p.y() as f64) else { return };
         let rows = self.rows.borrow().clone();
         let Some(from) = rows.iter().position(|r| r.entry.uuid == uuid) else { return };
         let fav = rows[from].entry.favorite;
@@ -1082,16 +1119,6 @@ impl Codes {
                 self.list.reorder_child_after(&r.card, Some(&rows[to - 1].card));
             }
             self.rows.replace(rows);
-        }
-        // Near the top or bottom edge: scroll along.
-        let adj = self.scrolled.vadjustment();
-        if let Some(p) = self.list.compute_point(&self.scrolled, &gtk::graphene::Point::new(0.0, y as f32)) {
-            let py = p.y() as f64;
-            if py < 80.0 {
-                adj.set_value(adj.value() - 24.0);
-            } else if py > adj.page_size() - 80.0 {
-                adj.set_value(adj.value() + 24.0);
-            }
         }
     }
 

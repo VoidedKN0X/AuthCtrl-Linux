@@ -121,6 +121,7 @@ pub fn tab_title(w: &Window, title: &str, trailing: &[&gtk::Widget]) -> (gtk::Bo
 
 pub fn page(w: &Window) -> adw::NavigationPage {
     let stack = adw::ViewStack::new();
+    stack.set_vhomogeneous(false);
     stack.add_css_class("ctrl-blur-source");
     stack.add_titled(&crate::ui::codes::view(w), Some("codes"), t("Codes"));
     stack.add_titled(&crate::ui::vault_tab::view(w), Some("vault"), t("Vault"));
@@ -133,6 +134,7 @@ pub fn page(w: &Window) -> adw::NavigationPage {
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
+    crate::ui::room::bar(w.widget(), &bar_blur);
     BAR_BLUR.with(|b| b.replace(Some(bar_blur.downgrade())));
     STACK.with(|s| s.replace(Some(stack.downgrade())));
     #[cfg(feature = "testhooks")]
