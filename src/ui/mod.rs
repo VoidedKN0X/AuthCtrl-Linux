@@ -36,6 +36,7 @@ pub mod settings;
 pub mod transfer;
 pub mod title_slot;
 pub mod vault_tab;
+pub mod hint;
 pub mod widgets;
 pub mod window;
 pub mod you;

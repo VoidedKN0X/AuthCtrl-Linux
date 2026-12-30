@@ -58,6 +58,7 @@ pub fn open(w: &Window, issuer: &str, has_icon: bool, on_pick: Rc<dyn Fn(Option<
         return;
     }
     let search = gtk::SearchEntry::builder().text(issuer.trim()).placeholder_text(t("Search icons")).css_classes(["card"]).build();
+    crate::ui::hint::fits(&search);
     search.update_property(&[gtk::accessible::Property::Label(t("Search icons"))]);
     b.append(&search);
     let none = label(t("No icon matches this name."), &["field-note"]);

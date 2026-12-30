@@ -463,6 +463,7 @@ pub fn ask_text(parent: &impl IsA<gtk::Widget>, title: &str, initial: &str, conf
 /// A password field with a show/hide button (PasswordField): never remembered or suggested.
 pub fn password_entry(placeholder: &str) -> gtk::PasswordEntry {
     let e = gtk::PasswordEntry::builder().show_peek_icon(true).placeholder_text(placeholder).css_classes(["card"]).build();
+    crate::ui::hint::fits(&e);
     e.update_property(&[gtk::accessible::Property::Label(placeholder)]);
     e
 }

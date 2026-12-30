@@ -37,8 +37,11 @@ pub fn page(w: &Window, uuids: Vec<String>, google: bool) -> adw::NavigationPage
                     let sw = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).focusable(true).child(&c).build();
                     h.append(&sw);
                     // The focus went with the question: without it here, Escape reached nothing.
-                    glib::idle_add_local_once(move || {
-                        sw.grab_focus();
+                    // (Once the question has gone: while it closes it takes the focus along.)
+                    glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
+                        if sw.is_mapped() {
+                            sw.grab_focus();
+                        }
                     });
                 }
             },

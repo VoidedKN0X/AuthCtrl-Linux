@@ -159,8 +159,9 @@ pub fn view(w: &Window) -> gtk::Widget {
     root.append(&head);
     let hint = gtk::Label::builder().label(t("Touch and hold the handle of an account, then drag it to its new place. Tap the check mark when you're done.")).wrap(true).xalign(0.0).css_classes(["dim-label", "caption"]).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
     root.append(&hint);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search service, account or note")).css_classes(["card"]).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
-    search.update_property(&[gtk::accessible::Property::Label(t("Search"))]);
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Service, account or note")).css_classes(["card"]).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).visible(false).build();
+    search.update_property(&[gtk::accessible::Property::Label(t("Search service, account or note"))]);
+    crate::ui::hint::fits(&search);
     root.append(&search);
     let chips = hbox(8);
     chips.set_margin_start(20);
