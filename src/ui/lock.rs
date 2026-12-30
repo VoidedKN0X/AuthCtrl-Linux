@@ -208,6 +208,15 @@ fn set_message(l: &gtk::Label, text: &str, error: bool) {
     }
 }
 
+/// Back to the message, with the password field right under it: on its side the page is longer than the window, and who had
+/// scrolled down to the button saw no "Wrong password". (Once after a try, never from the countdown or for a finger.)
+fn to_text(msg: &gtk::Label) {
+    if let Some(v) = msg.ancestor(gtk::Viewport::static_type()).and_downcast::<gtk::Viewport>()
+        && let (Some(a), Some(b)) = (v.vadjustment(), v.child().and_then(|c| msg.compute_bounds(&c))) {
+            a.set_value((b.y() as f64 - 12.0).max(0.0));
+        }
+}
+
 fn page(child: &impl IsA<gtk::Widget>, tag: &str) -> adw::NavigationPage {
     let p = adw::NavigationPage::builder().title("AuthCtrl").tag(tag).can_pop(false).child(child).build();
     p.add_css_class("lock-page");
@@ -279,10 +288,12 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
             let p = Zeroizing::new(pw.text().to_string());
             if p.chars().count() < vault::PASSWORD_MIN {
                 set_message(&msg, &f("The password needs at least {n} characters", &[("n", &vault::PASSWORD_MIN)]), true);
+                to_text(&msg);
                 return;
             }
             if p.as_str() != repeat.text().as_str() {
                 set_message(&msg, t("The two passwords aren't the same"), true);
+                to_text(&msg);
                 return;
             }
             busy.set(true);
@@ -301,6 +312,7 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
                     pw.set_sensitive(true);
                     repeat.set_sensitive(true);
                     set_message(&msg, t("Couldn't create the vault. Is the phone's storage full?"), true);
+                    to_text(&msg);
                     return;
                 }
                 pw.set_text("");
@@ -471,7 +483,7 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
             checking.set_visible(true);
             pw.set_sensitive(false);
             set_message(&msg, default_msg(), false);
-            let (w, pw, unlock, checking, busy, show_state, watch_lockout, opened, forgot) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), opened.clone(), forgot.clone());
+            let (w, pw, unlock, checking, busy, show_state, watch_lockout, msg, opened, forgot) = (w.clone(), pw.clone(), unlock.clone(), checking.clone(), busy.clone(), show_state.clone(), watch_lockout.clone(), msg.clone(), opened.clone(), forgot.clone());
             glib::spawn_future_local(async move {
                 // scrypt is slow on purpose (it makes guessing slow too): on a worker thread.
                 let r = vault::unlock_with_password(p, || here(&w)).await;
@@ -487,7 +499,11 @@ pub fn lock_page(w: &Window) -> adw::NavigationPage {
                     show_state();
                     watch_lockout();
                 }
+                let failed = r != vault::UnlockResult::Ok;
                 opened(r);
+                if failed {
+                    to_text(&msg);
+                }
             });
         })
     };
@@ -618,6 +634,7 @@ async fn owner_agrees(w: &Window, msg: &gtk::Label, asking: &dyn Fn(bool)) -> bo
     }
     if !yes {
         set_message(msg, t("Couldn't confirm it's you. Nothing was deleted."), true);
+        to_text(msg);
     }
     yes
 }
@@ -635,6 +652,7 @@ fn forget_everything(w: &Window, anchor: &gtk::Button, msg: &gtk::Label, asking:
             crate::data::guard::ask_again();
             if !vault::wipe().await {
                 set_message(&msg, t("Not everything could be deleted. Try again."), true);
+                to_text(&msg);
                 return;
             }
             // (What is left of these holds no accounts: only how AuthCtrl looks, and counts.)

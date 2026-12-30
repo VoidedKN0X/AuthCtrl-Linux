@@ -1,4 +1,5 @@
 {
+"JPEG XL pictures can't be shown": "JPEG-XL-Bilder können nicht angezeigt werden",
 "Settings: some are back to how they were at first, and codes are hidden until you tap them. Check when AuthCtrl locks, and the automatic backups.": "Einstellungen: Einige sind wieder wie am Anfang, und Codes sind verborgen, bis du sie antippst. Prüfe, wann AuthCtrl sperrt, und die automatischen Sicherungen.",
 "How often each code was used: that starts counting again.": "Wie oft jeder Code benutzt wurde: Das zählt wieder von vorn.",
 "Fingerprint unlock: turn it on again if you used it.": "Entsperren per Fingerabdruck: Schalte es wieder ein, wenn du es benutzt hast.",
@@ -169,7 +170,7 @@
 "Lock when the screen turns off": "Sperren, wenn der Bildschirm ausgeht",
 "Most used first": "Meistgenutzte zuerst",
 "Move down": "Nach unten",
-"Move to another phone": "Auf ein anderes Smartphone übertragen",
+"Move to another phone": "Auf anderes Smartphone übertragen",
 "Move up": "Nach oben",
 "Move {name}": "{name} verschieben",
 "Never": "Nie",

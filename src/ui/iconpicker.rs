@@ -37,8 +37,10 @@ pub fn open(w: &Window, issuer: &str, has_icon: bool, on_pick: Rc<dyn Fn(Option<
             let (w, on_pick) = (w.clone(), on_pick.clone());
             glib::spawn_future_local(async move {
                 let Some(path) = crate::ui::add::pick_file(&w, t("Pick a picture"), &[(t("Pictures"), &["image/png", "image/jpeg", "image/webp"])]).await else { return };
+                let of = path.clone();
                 match gio::spawn_blocking(move || crate::ui::images::entry_icon_from_file(path)).await.ok().flatten() {
                     Some(icon) => on_pick(Some(icon)),
+                    None if crate::picsize::file_jpeg_xl(&of) => w.toast(t("JPEG XL pictures can't be shown")),
                     None => w.toast(t("This picture can't be used.")),
                 }
             });
@@ -91,7 +93,7 @@ pub fn open(w: &Window, issuer: &str, has_icon: bool, on_pick: Rc<dyn Fn(Option<
                         while let Some(c) = h.first_child() {
                             h.remove(&c);
                         }
-                        h.append(&gtk::Picture::builder().paintable(&pt).content_fit(gtk::ContentFit::Contain).width_request(48).height_request(48).css_classes(["avatar-picture"]).build());
+                        h.append(&crate::ui::images::tile(&pt, 48));
                     });
                 }
                 let btn = gtk::Button::builder().child(&cell).css_classes(["flat", "icon-button"]).tooltip_text(&icon.name).build();

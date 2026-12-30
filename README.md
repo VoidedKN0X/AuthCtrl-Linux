@@ -92,7 +92,7 @@ AuthCtrl never goes online: it has no network code, no server of its own and no 
 - **Forgot your password?** It can't be recovered, by anyone. The lock screen offers to delete the vault and start again, after you confirm with the phone's own password. Your backups stay in their folder but need the old password too.
 - **Showing secrets** (an account as a QR code, a plain export) asks for your password or fingerprint again.
 - No secrets are ever written to logs or to the settings file. Usage counts for the "most used" and "recently used" orders are kept next to the vault (account IDs and numbers only), like Aegis keeps them; they're not in backups.
-- The camera is only open while the scanner shows; its frames stay in memory and are never saved. Icon packs are checked before they're unpacked (sizes, number of files, no paths outside the pack's folder), and SVG icons are only drawn when they have no scripts and no links to anything outside the file.
+- The camera is only open while the scanner shows; its frames stay in memory and are never saved. Icon packs are checked before they're unpacked (sizes, number of files, no paths outside the pack's folder), and SVG icons are only drawn when they are plain drawings: no scripts, no links to anything outside the file, and nothing that could keep the phone drawing without end. JPEG XL pictures are not opened.
 
 Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/AuthCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
 

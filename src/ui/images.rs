@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Account pictures and icon pack files as paintables (IconImages.kt): PNG and JPEG with GTK's own
-//! loaders (made small on a worker thread), SVG with GTK's SVG renderer after the safety check has
-//! passed the file (no scripts, no links). Results are kept in a small cache, emptied when AuthCtrl
+//! loaders, SVG with the system's drawing reader after two checks have passed the file (no scripts, no
+//! links; simple enough), all made small on a worker thread. Results are kept in a small cache, emptied when AuthCtrl
 //! locks. Also: account pictures from your files, and QR codes read from pictures.
 
 use std::cell::RefCell;
@@ -14,6 +14,8 @@ use gtk::{gdk, gio, glib};
 use authcore::codec::b64;
 use authcore::iconpacks::{self, MIME_JPEG, MIME_PNG, MIME_SVG};
 use authcore::otp::EntryIcon;
+
+use crate::picsize;
 
 /// Pictures are drawn at most this big (44 in the list, 56 on the edit screen, at scale 3).
 const SIZE_PX: u32 = 168;
@@ -45,6 +47,10 @@ fn remember(key: String, p: gdk::Paintable, bytes: usize) {
 
 /// Decoded pixels made at most [SIZE_PX] on their longest side (a worker thread may do this).
 fn small_texture(bytes: &[u8]) -> Option<gdk::Texture> {
+    if !picsize::sent_opens(bytes) {
+        return None;
+    }
+    let _turn = picsize::turn_for(bytes);
     let t = gdk::Texture::from_bytes(&glib::Bytes::from(bytes)).ok()?;
     let (w, h) = (t.width() as u32, t.height() as u32);
     if w == 0 || h == 0 || w > 8192 || h > 8192 {
@@ -89,16 +95,24 @@ fn scale(t: &gdk::Texture, max: u32) -> gdk::Texture {
     gdk::MemoryTexture::new(nw as i32, nh as i32, gdk::MemoryFormat::R8g8b8a8Premultiplied, &glib::Bytes::from_owned(out), nw * 4).upcast()
 }
 
-fn svg_paintable(bytes: &[u8]) -> Option<gdk::Paintable> {
-    if !iconpacks::svg_safe(bytes) {
+/// A drawing (SVG) as pixels, [SIZE_PX] on its longest side; None for one that isn't surely safe and simple: a small file can
+/// keep the reader busy without end. A worker thread does this.
+fn svg_texture(bytes: &[u8]) -> Option<gdk::Texture> {
+    if !iconpacks::svg_safe(bytes) || !crate::plain_svg::plain(bytes) {
         return None;
     }
-    let svg = gtk::Svg::from_bytes(&glib::Bytes::from(bytes));
-    Some(svg.upcast())
+    let from = gio::MemoryInputStream::from_bytes(&glib::Bytes::from(bytes));
+    let p = gtk::gdk_pixbuf::Pixbuf::from_stream_at_scale(&from, SIZE_PX as i32, SIZE_PX as i32, true, gio::Cancellable::NONE).ok()?;
+    Some(pixels(&p))
+}
+
+fn pixels(p: &gtk::gdk_pixbuf::Pixbuf) -> gdk::Texture {
+    let format = if p.has_alpha() { gdk::MemoryFormat::R8g8b8a8 } else { gdk::MemoryFormat::R8g8b8 };
+    gdk::MemoryTexture::new(p.width(), p.height(), format, &p.read_pixel_bytes(), p.rowstride() as usize).upcast()
 }
 
 /// An account's picture for [done], or None when it can't be shown (the letter tile instead).
-/// SVG is drawn on the main thread; PNG and JPEG are decoded on a worker thread.
+/// Decoded on a worker thread.
 pub fn entry_paintable(icon: &EntryIcon, done: impl FnOnce(Option<gdk::Paintable>) + 'static) {
     let key = format!("e:{}", icon.hash.clone().unwrap_or_else(|| format!("{}:{}", icon.data.len(), &icon.data[..icon.data.len().min(64)])));
     if let Some(p) = cached(&key) {
@@ -130,29 +144,29 @@ pub fn file_paintable(path: PathBuf, mime: &'static str, done: impl FnOnce(Optio
     });
 }
 
+/// A picture as large as the letter tile it takes the place of. (A gtk::Picture took the size of its pixels: twice as large.)
+pub fn tile(p: &gdk::Paintable, size: i32) -> gtk::Image {
+    let i = gtk::Image::builder().paintable(p).pixel_size(size).halign(gtk::Align::Center).valign(gtk::Align::Center).css_classes(["avatar-picture"]).build();
+    i.set_overflow(gtk::Overflow::Hidden);
+    i
+}
+
 fn decode(key: String, bytes: Vec<u8>, mime: String, done: impl FnOnce(Option<gdk::Paintable>) + 'static) {
-    match mime.as_str() {
-        MIME_SVG => {
-            let p = svg_paintable(&bytes);
-            if let Some(p) = &p {
-                remember(key, p.clone(), 64 * 1024);
-            }
-            done(p);
-        }
-        MIME_PNG | MIME_JPEG => {
-            glib::spawn_future_local(async move {
-                let t = gio::spawn_blocking(move || small_texture(&bytes)).await.ok().flatten();
-                let p: Option<gdk::Paintable> = t.map(|t| {
-                    let size = (t.width() * t.height() * 4) as usize;
-                    let p: gdk::Paintable = t.upcast();
-                    remember(key, p.clone(), size);
-                    p
-                });
-                done(p);
-            });
-        }
-        _ => done(None),
-    }
+    let read = match mime.as_str() {
+        MIME_SVG => svg_texture,
+        MIME_PNG | MIME_JPEG => small_texture,
+        _ => return done(None),
+    };
+    glib::spawn_future_local(async move {
+        let t = gio::spawn_blocking(move || read(&bytes)).await.ok().flatten();
+        let p: Option<gdk::Paintable> = t.map(|t| {
+            let size = (t.width() * t.height() * 4) as usize;
+            let p: gdk::Paintable = t.upcast();
+            remember(key, p.clone(), size);
+            p
+        });
+        done(p);
+    });
 }
 
 /// A photo that was taken with the phone turned, the right way up; None when it is already.
@@ -162,18 +176,17 @@ fn upright(bytes: &[u8]) -> Option<gdk::Texture> {
     if p.option("orientation").is_none_or(|o| o == "1") {
         return None;
     }
-    let p = p.apply_embedded_orientation()?;
-    let format = if p.has_alpha() { gdk::MemoryFormat::R8g8b8a8 } else { gdk::MemoryFormat::R8g8b8 };
-    Some(gdk::MemoryTexture::new(p.width(), p.height(), format, &p.read_pixel_bytes(), p.rowstride() as usize).upcast())
+    Some(pixels(&p.apply_embedded_orientation()?))
 }
 
 /// A picture from your files as an account picture: at most 512 by 512 pixels like Aegis; a PNG
 /// or JPEG that's small enough is kept as it is, anything else becomes a PNG. Off the main thread.
 pub fn entry_icon_from_file(path: PathBuf) -> Option<EntryIcon> {
     let bytes = std::fs::read(&path).ok()?;
-    if bytes.len() > 32 * 1024 * 1024 {
+    if bytes.len() > 32 * 1024 * 1024 || !picsize::opens(&bytes, picsize::OWN) {
         return None;
     }
+    let _turn = picsize::turn_for(&bytes);
     let t = gdk::Texture::from_bytes(&glib::Bytes::from(&bytes)).ok()?;
     let (w, h) = (t.width() as u32, t.height() as u32);
     if w == 0 || h == 0 || w > 16384 || h > 16384 {
@@ -195,9 +208,10 @@ pub fn entry_icon_from_file(path: PathBuf) -> Option<EntryIcon> {
 /// The text of the first QR code in a picture (a screenshot or photo), or None. Off the main thread.
 pub fn qr_from_file(path: PathBuf) -> Option<String> {
     let bytes = std::fs::read(&path).ok()?;
-    if bytes.len() > 64 * 1024 * 1024 {
+    if bytes.len() > 64 * 1024 * 1024 || !picsize::opens(&bytes, picsize::OWN) {
         return None;
     }
+    let _turn = picsize::turn_for(&bytes);
     let t = gdk::Texture::from_bytes(&glib::Bytes::from(&bytes)).ok()?;
     let t = if t.width().max(t.height()) > 2400 { scale(&t, 2400) } else { t };
     let (w, h) = (t.width() as usize, t.height() as usize);
@@ -261,6 +275,31 @@ mod tests {
         let (px, stride) = gdk::TextureDownloader::new(&t).download_bytes();
         // (Blue, green, red.) What was left is at the top now.
         assert!(px[10 * stride + 402] > 200 && px[390 * stride + 400] > 200);
+    }
+
+    /// ICONS=<dir>: how many of the drawings there show, and how long they take.
+    #[test]
+    fn icons_that_show() {
+        let Ok(dir) = std::env::var("ICONS") else { return };
+        let (mut all, mut shown, mut longest, from) = (0, 0, 0, std::time::Instant::now());
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let (b, at) = (std::fs::read(e.path()).unwrap(), std::time::Instant::now());
+            all += 1;
+            shown += svg_texture(&b).is_some_and(|t| t.width().max(t.height()) == SIZE_PX as i32) as u32;
+            longest = longest.max(at.elapsed().as_millis());
+        }
+        eprintln!("{shown} of {all} icons show, {} ms each, {longest} ms the longest", from.elapsed().as_millis() / all.max(1));
+    }
+
+    #[test]
+    fn what_could_never_end_is_refused() {
+        for b in [&b"\xff\x0a\0\0\0\0\0\0"[..], b"\0\0\0\x0cJXL \r\n\x87\n", b"<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><mask id='m'/></svg>"] {
+            assert!(small_texture(b).is_none() && svg_texture(b).is_none());
+            let path = std::env::temp_dir().join(format!("authctrl-refused-{}.png", authcore::otp::new_uuid()));
+            std::fs::write(&path, b).unwrap();
+            assert!(entry_icon_from_file(path.clone()).is_none() && qr_from_file(path.clone()).is_none());
+            std::fs::remove_file(path).unwrap();
+        }
     }
 
     #[test]

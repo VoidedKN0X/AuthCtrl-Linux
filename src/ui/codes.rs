@@ -53,8 +53,7 @@ pub fn avatar(e: &Entry, size: i32, show_icon: bool) -> gtk::Widget {
             while let Some(c) = h.first_child() {
                 h.remove(&c);
             }
-            let pic = gtk::Picture::builder().paintable(&p).content_fit(gtk::ContentFit::Contain).width_request(size).height_request(size).css_classes(["avatar-picture"]).can_shrink(true).build();
-            h.append(&pic);
+            h.append(&crate::ui::images::tile(&p, size));
         });
     }
     holder.upcast()

@@ -34,6 +34,7 @@ pub mod scan;
 pub mod says;
 pub mod settings;
 pub mod transfer;
+pub mod title_slot;
 pub mod vault_tab;
 pub mod widgets;
 pub mod window;

@@ -131,9 +131,11 @@ pub fn scan_picture(w: &Window) {
     let w = w.clone();
     glib::spawn_future_local(async move {
         let Some(path) = pick_file(&w, t("From a picture"), &[(t("Pictures"), &["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp", "image/tiff"])]).await else { return };
+        let of = path.clone();
         let text = gio::spawn_blocking(move || crate::ui::images::qr_from_file(path)).await.ok().flatten();
         match text {
             Some(t) => open_found(&w, &t),
+            None if crate::picsize::file_jpeg_xl(&of) => w.toast(t("JPEG XL pictures can't be shown")),
             None => w.toast(t("No QR code found in that picture")),
         }
     });

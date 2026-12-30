@@ -24,6 +24,8 @@ mod app;
 mod camera;
 mod data;
 mod haptic;
+mod picsize;
+mod plain_svg;
 mod i18n;
 mod theme;
 mod ui;
