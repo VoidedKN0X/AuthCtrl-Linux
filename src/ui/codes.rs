@@ -554,14 +554,16 @@ impl Codes {
         mid.set_hexpand(true);
         mid.set_valign(gtk::Align::Center);
         let title_row = hbox(6);
-        let title = gtk::Label::builder().label(if e.title().trim().is_empty() { "?" } else { e.title() }).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-title"]).build();
+        let title = gtk::Label::builder().label(if e.title().trim().is_empty() { "?" } else { e.title() }).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-title"]).build();
         title_row.append(&title);
         if e.favorite {
             title_row.append(&icon("starred-symbolic", 14, &["accent-text"]));
         }
         mid.append(&title_row);
         if !e.issuer.trim().is_empty() && !e.name.trim().is_empty() {
-            mid.append(&gtk::Label::builder().label(&e.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build());
+            let account = gtk::Label::builder().label(&e.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build();
+            crate::ui::widgets::no_hyphens(&account);
+            mid.append(&account);
         }
         // A long code at a large text size wraps at its middle space instead of widening the screen; one of eight letters has
         // no space and goes on in a next line, without a hyphen, which would look like part of the code.
@@ -984,9 +986,11 @@ impl Codes {
         b.set_margin_bottom(16);
         let head = vbox(2);
         head.set_margin_start(12);
-        head.append(&gtk::Label::builder().label(e.title()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
+        head.append(&gtk::Label::builder().label(e.title()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
         if !e.issuer.trim().is_empty() && !e.name.trim().is_empty() {
-            head.append(&gtk::Label::builder().label(&e.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).build());
+            let account = gtk::Label::builder().label(&e.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["dim-label"]).build();
+            crate::ui::widgets::no_hyphens(&account);
+            head.append(&account);
         }
         b.append(&head);
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();

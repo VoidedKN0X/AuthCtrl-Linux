@@ -61,9 +61,11 @@ pub fn page(w: &Window) -> adw::NavigationPage {
         card.append(&avatar(e, 44, true));
         let mid = vbox(2);
         mid.set_hexpand(true);
-        mid.append(&gtk::Label::builder().label(if e.title().trim().is_empty() { "?" } else { e.title() }).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-title"]).build());
+        mid.append(&gtk::Label::builder().label(if e.title().trim().is_empty() { "?" } else { e.title() }).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-title"]).build());
         if !e.issuer.trim().is_empty() && !e.name.trim().is_empty() {
-            mid.append(&gtk::Label::builder().label(&e.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build());
+            let account = gtk::Label::builder().label(&e.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["code-account"]).build();
+            crate::ui::widgets::no_hyphens(&account);
+            mid.append(&account);
         }
         let tags = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(8).row_spacing(2).homogeneous(false).max_children_per_line(4).build();
         tags.append(&section_label(type_label(e.info.otp_type)));

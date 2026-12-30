@@ -52,6 +52,13 @@ pub fn section_label(text: &str) -> gtk::Label {
     gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ctrl-label"]).build()
 }
 
+/// A name or address goes on in the next line without a hyphen, which would look like part of it.
+pub fn no_hyphens(l: &gtk::Label) {
+    let plain = gtk::pango::AttrList::new();
+    plain.insert(gtk::pango::AttrInt::new_insert_hyphens(false));
+    l.set_attributes(Some(&plain));
+}
+
 /// A scrolled, centred column for a page's content, 20 in from the sides.
 pub fn page_column(bottom: i32) -> (gtk::ScrolledWindow, gtk::Box) {
     let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).margin_start(20).margin_end(20).margin_bottom(bottom).build();
@@ -65,6 +72,20 @@ pub fn group(title: Option<&str>, footer: Option<&str>) -> adw::PreferencesGroup
     let g = adw::PreferencesGroup::new();
     if let Some(t) = title {
         g.set_title(&esc(&t.to_uppercase()));
+        // (It has the whole width: a long one goes on in a second line in large text.)
+        fn wrap(w: &gtk::Widget) {
+            if let Some(l) = w.downcast_ref::<gtk::Label>() {
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                l.set_wrap(true);
+                l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            }
+            let mut c = w.first_child();
+            while let Some(x) = c {
+                wrap(&x);
+                c = x.next_sibling();
+            }
+        }
+        wrap(g.upcast_ref());
     }
     g.add_css_class("ctrl-group");
     g.set_margin_top(10);
