@@ -4,6 +4,10 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-30)
+
+A drawing (SVG) made so that it never finishes, as the picture of an account, could keep AuthCtrl busy. Such drawings are left out; ordinary ones show as before. With large text, the name of a service and an account and longer headings go on in a second line instead of ending in "…". Checked on a PC with the phone's system: a folder of such drawings and damaged pictures beside good ones, long names at twice the text size, and 100 starts open and locked. On a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.26 with a password and one account, password changed, after a restart the old one is refused and the new one opens, the account is still there. Not tried: a real finger.
+
 ## v1.0.26 (2026-12-30)
 
 **Damaged pictures no longer keep the phone busy.** A damaged JPEG XL picture, or an SVG drawing made for it, could make the system's picture reader run without end. AuthCtrl opens no JPEG XL pictures any more and draws only plain SVG icons, away from the page you're on; an account whose picture isn't shown has its letter, and nothing is removed from your accounts or icon packs. Of 1,500 app icons tried, 1,479 are shown.
