@@ -64,7 +64,7 @@ Leaving Settings while AuthCtrl asked for your finger could still turn fingerpri
 
 ## v1.0.17 (2026-12-27)
 
-- After unlocking with a fingerprint the app now also locks when you leave it within a few seconds; before, it could stay open in the background for a while. Found in our own tests.
+**Fixed:** - After unlocking with a fingerprint the app now also locks when you leave it within a few seconds; before, it could stay open in the background for a while. Found in our own tests.
 - When the app locks while the file window of an export is open, nothing is written any more and the file you chose stays as it was.
 
 **Better:**
@@ -110,7 +110,7 @@ With large text, the choices in Settings (like how often to ask for the password
 
 ## v1.0.8 (2026-12-22)
 
-importing a list of links showed the start of every line that couldn't be read, and that could include the account's secret. The list now gives only the line's number and the reason, in your phone's language.
+**Fixed:** importing a list of links showed the start of every line that couldn't be read, and that could include the account's secret. The list now gives only the line's number and the reason, in your phone's language.
 
 ## v1.0.7 (2026-12-22)
 
