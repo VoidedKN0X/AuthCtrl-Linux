@@ -481,9 +481,18 @@ pub fn field(caption: &str, entry: &impl IsA<gtk::Widget>, hint: Option<&str>) -
     b
 }
 
+/// How wide a sheet asks to be: 520, or the window where that's narrower. (Its height is measured at this width: at 520
+/// on a phone the text took fewer lines than on the page, and the last line stood on the edge of the screen.)
+fn sheet_width(parent: &impl IsA<gtk::Widget>) -> i32 {
+    match parent.as_ref().root().map_or(0, |r| r.width()) {
+        w if w > 0 => w.min(520),
+        _ => 520,
+    }
+}
+
 /// A bottom sheet (CtrlBottomSheet): a dialog that slides up on a phone, with [child].
 pub fn sheet(parent: &impl IsA<gtk::Widget>, title: &str, child: &impl IsA<gtk::Widget>) -> adw::Dialog {
-    let d = adw::Dialog::builder().content_width(520).title(title).build();
+    let d = adw::Dialog::builder().content_width(sheet_width(parent)).title(title).build();
     let tv = adw::ToolbarView::new();
     let hb = adw::HeaderBar::new();
     hb.add_css_class("sheet-bar");
