@@ -4,6 +4,20 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-30)
+
+**Damaged pictures no longer keep the phone busy.** A damaged JPEG XL picture, or an SVG drawing made for it, could make the system's picture reader run without end. AuthCtrl opens no JPEG XL pictures any more and draws only plain SVG icons, away from the page you're on; an account whose picture isn't shown has its letter, and nothing is removed from your accounts or icon packs. Of 1,500 app icons tried, 1,479 are shown.
+
+**Pictures of accounts have one size.** Some drawings and wide pictures stood larger in the list than others and pushed the name aside.
+
+**Titles are whole at large text,** over up to three lines. In German "Move to another phone" is now "Auf anderes Smartphone übertragen".
+
+**The lock page on its side.** After a wrong password the page shows the message with the password field below it, also when it was scrolled down.
+
+Your vault, its password and the codes are untouched.
+
+Tested on a PC with the phone's system: damaged JPEG XL files, a drawing made to never end and a picture of 60,000 by 60,000 pixels as account pictures and in an icon pack, beside good ones; 21 pages in German and French in very large text; the lock page upright and on its side; 400 starts, half of them locked. On a Fairphone 6 with made-up accounts: a vault of 1.0.25 opened after the update with the same accounts and pictures, the codes compared with separately calculated ones, a wrong password, "Forgot password?" refused, an icon pack of 300 icons, five starts while locked. Not tried: the phone's own password prompt and fingerprint reader.
+
 ## v1.0.25 (2026-12-29)
 
 "Forgot password?" could delete the vault although it had just been opened: that happened when you opened AuthCtrl with your fingerprint while the phone's own password question was still there, and then answered it. Now the vault only goes when AuthCtrl stayed locked the whole time. The lock page says what it waits for, and that nothing was deleted when you say no. With a real keyboard, Escape leaves the page with the export codes. Tested on a phone with a stand-in for the fingerprint reader and for the phone's password question, not with a real finger.
