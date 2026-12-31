@@ -69,6 +69,8 @@ struct Inner {
     top: gtk::Overlay,
     /// otpauth:// links handed over, shown once the vault is unlocked.
     links: RefCell<Vec<String>>,
+    /// Messages that came while the vault was locked, shown once it's unlocked.
+    told: RefCell<Vec<String>>,
     /// Entries a scan, link or file brought in, waiting on the preview screen. Cleared on locking.
     pending_import: RefCell<Option<Rc<ImportResult>>>,
     /// One scanned entry being checked on the edit screen before it's saved. Cleared on locking.
@@ -90,7 +92,7 @@ impl Window {
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
         crate::ui::release::watch(&win, &nav);
-        let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
+        let this = Window(Rc::new(Inner { win, nav, toasts, top, links: RefCell::new(vec![]), told: RefCell::new(vec![]), pending_import: RefCell::new(None), draft: RefCell::new(None), lock_count: Cell::new(0) }));
         this.0.win.connect_is_active_notify(|w| crate::ui::lock::activity_changed(w.is_active()));
         this.0.win.connect_close_request(|_| {
             // Closing locks: the key leaves memory. The app may stay a little longer only to keep a
@@ -153,6 +155,25 @@ impl Window {
         });
     }
 
+    /// A message that isn't lost behind the lock: it shows now, or once the vault is unlocked.
+    pub fn tell(&self, text: &str) {
+        if vault::is_open() {
+            self.toast(text);
+        } else {
+            self.0.told.borrow_mut().push(text.to_string());
+        }
+    }
+
+    /// Whether the vault locked since [at] (`lock_count()` when a file window opened): then what was chosen
+    /// isn't used, and the page says so.
+    pub fn locked_since(&self, at: u32) -> bool {
+        let locked = self.lock_count() != at;
+        if locked {
+            self.tell(crate::i18n::t("AuthCtrl locked while you were choosing, so nothing was done. Choose again."));
+        }
+        locked
+    }
+
     pub fn set_draft(&self, e: Option<Entry>) {
         self.0.draft.replace(e);
     }
@@ -200,6 +221,9 @@ impl Window {
         crate::ui::cover::hide(&self.0.win);
         self.tell_unreadable();
         self.run_links();
+        for m in self.0.told.take() {
+            self.toast(&m);
+        }
     }
 
     /// Says once what of AuthCtrl's own files couldn't be read.

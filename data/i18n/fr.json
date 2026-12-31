@@ -101,6 +101,7 @@
 "Couldn't unlock with your fingerprint. Use your password.": "Impossible de déverrouiller avec votre empreinte. Utilisez votre mot de passe.",
 "Couldn't write the backup to the folder": "Impossible d'écrire la sauvegarde dans le dossier",
 "Couldn't write the file": "Impossible d'écrire le fichier",
+"AuthCtrl locked while you were choosing, so nothing was done. Choose again.": "AuthCtrl s'est verrouillé pendant que vous choisissiez, donc rien n'a été fait. Choisissez à nouveau.",
 "Counter": "Compteur",
 "Create": "Créer",
 "Create the vault": "Créer le coffre",

@@ -156,7 +156,11 @@ fn pick_folder(w: &Window) {
     glib::spawn_future_local(async move {
         let d = gtk::FileDialog::builder().title(t("Backup folder")).modal(true).build();
         crate::ui::lock::expect_return();
+        let at = w.lock_count();
         let Ok(folder) = d.select_folder_future(Some(w.widget())).await else { return };
+        if w.locked_since(at) {
+            return;
+        }
         let Some(path) = folder.path() else {
             w.toast(t("Couldn't write the backup to the folder"));
             return;
@@ -188,6 +192,9 @@ fn export(w: &Window, kind: ExportKind) {
         let d = gtk::FileDialog::builder().title(t("Export")).initial_name(kind.file_name()).modal(true).build();
         crate::ui::lock::expect_return();
         let Ok(file) = d.save_future(Some(w.widget())).await else { return };
+        if w.locked_since(at) {
+            return;
+        }
         let Some(path) = file.path() else {
             w.toast(t("Couldn't write the file"));
             return;
@@ -197,9 +204,6 @@ fn export(w: &Window, kind: ExportKind) {
             ExportKind::Plain => vault::export_plain(),
             ExportKind::Links => vault::export_uris(),
         };
-        if w.lock_count() != at {
-            return;
-        }
         let Some(text) = text else {
             w.toast(t("Couldn't write the file"));
             return;

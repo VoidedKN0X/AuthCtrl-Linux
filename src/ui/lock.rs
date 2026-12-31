@@ -140,18 +140,41 @@ thread_local! {
 /// shows nothing of the vault. Not a lock. Only where a window fills the screen: with windows side by
 /// side you may be reading a code in one and typing it in the other. (A menu opening is much shorter.)
 fn shield_later(w: &Window) {
+    shield_in_a_second(w, false);
+}
+
+/// `own`: a second ago AuthCtrl's own file window was in front.
+fn shield_in_a_second(w: &Window, own: bool) {
     unshield_timer();
     if !w.widget().is_maximized() {
         return;
     }
-    let id = glib::timeout_add_local_once(std::time::Duration::from_secs(1), || {
+    let id = glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || {
         SHIELD.with(|s| s.borrow_mut().take());
         let Some(w) = Window::current() else { return };
+        // (AuthCtrl's own file window is in front, where the phone has no portal for it: you haven't left. Hidden, it
+        // gave the way back to the app, and showing it again then counted as leaving: the vault locked before a file was chosen.)
+        if own_window(&w, |o| o.is_active()) {
+            return shield_in_a_second(&w, true);
+        }
+        // (Now it isn't, and neither is the app: something else came over the file window. That is leaving.)
+        if let (true, true, false, Some(ms)) = (own, vault::is_open(), w.widget().is_active(), timeout_ms()) {
+            away::here();
+            away::left();
+            cancel_timer();
+            arm(ms.max(400) + 50);
+        }
         if vault::is_open() && !w.widget().is_active() && !cover::shown(w.widget()) {
             cover::show(w.widget(), &page(&frame("AuthCtrl").0, "away"));
         }
     });
     SHIELD.with(|s| s.replace(Some(id)));
+}
+
+/// Whether another window of AuthCtrl's own (GTK's file window) is `so`.
+fn own_window(w: &Window, so: impl Fn(&gtk::Window) -> bool) -> bool {
+    let main: &gtk::Window = w.widget().upcast_ref();
+    gtk::Window::toplevels().iter::<gtk::Widget>().flatten().any(|o| o.downcast::<gtk::Window>().is_ok_and(|o| o != *main && so(&o)))
 }
 
 fn unshield_timer() {
@@ -347,6 +370,10 @@ pub fn setup_page(w: &Window) -> adw::NavigationPage {
 fn unlocked(w: &Window) {
     away::here();
     w.show_home();
+    // (A file window from before the lock is back in front: again a trip of its own, five minutes at most.)
+    if own_window(w, |o| o.is_visible()) {
+        expect_return();
+    }
     backups::on_unlocked();
 }
 

@@ -122,7 +122,11 @@ pub async fn pick_file(w: &Window, title: &str, filters: &[(&str, &[&str])]) -> 
         d.set_filters(Some(&store));
     }
     crate::ui::lock::expect_return();
+    let at = w.lock_count();
     let file = d.open_future(Some(w.widget())).await.ok()?;
+    if w.locked_since(at) {
+        return None;
+    }
     file.path()
 }
 

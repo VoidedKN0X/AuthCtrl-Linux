@@ -151,7 +151,7 @@ fn fill(w: &Window, body: &gtk::Box) {
     body.append(&g);
 
     body.append(&security_group(w, &p));
-    body.append(&backup_group(w));
+    body.append(&backup_group(w, body));
     body.append(&phosh_group());
 }
 
@@ -218,7 +218,7 @@ fn security_group(w: &Window, p: &prefs::Prefs) -> adw::PreferencesGroup {
 }
 
 /// The series' settings backup: AuthCtrl's settings only, never the vault.
-fn backup_group(w: &Window) -> adw::PreferencesGroup {
+fn backup_group(w: &Window, body: &gtk::Box) -> adw::PreferencesGroup {
     let g = group(Some(t("Settings backup")), Some(t("Only AuthCtrl's settings, never your accounts or your password.")));
     let w2 = w.clone();
     g.add(&action_row(t("Back up settings"), Some(t("Save AuthCtrl's settings to a file")), Some("document-save-symbolic"), move || {
@@ -230,12 +230,13 @@ fn backup_group(w: &Window) -> adw::PreferencesGroup {
             let Some(path) = file.path() else { return };
             let text = prefs::export();
             let ok = gio::spawn_blocking(move || crate::data::write_atomic(&path, text.as_bytes()).is_ok()).await.unwrap_or(false);
-            w.toast(if ok { t("Settings saved") } else { t("Couldn't write the file") });
+            // (Only settings: also written when the vault locked meanwhile.)
+            w.tell(if ok { t("Settings saved") } else { t("Couldn't write the file") });
         });
     }));
-    let w2 = w.clone();
+    let (w2, body) = (w.clone(), body.downgrade());
     g.add(&action_row(t("Restore settings"), Some(t("From an AuthCtrl settings backup")), Some("document-open-symbolic"), move || {
-        let w = w2.clone();
+        let (w, body) = (w2.clone(), body.clone());
         glib::spawn_future_local(async move {
             let Some(path) = crate::ui::add::pick_file(&w, t("Restore settings"), &[]).await else { return };
             let text = gio::spawn_blocking(move || std::fs::read(&path).ok().filter(|b| b.len() < 1024 * 1024).and_then(|b| String::from_utf8(b).ok())).await.ok().flatten();
@@ -243,6 +244,15 @@ fn backup_group(w: &Window) -> adw::PreferencesGroup {
                 Some(Ok(p)) => {
                     crate::theme::apply(&p.theme);
                     crate::theme::set_options(p.system_accent, p.reduce_transparency);
+                    // (The page showed the old choices until it was opened again.)
+                    if let Some(b) = body.upgrade() {
+                        let at = b.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>().map(|s| s.vadjustment());
+                        let y = at.as_ref().map_or(0.0, |a| a.value());
+                        fill(&w, &b);
+                        if let Some(a) = at {
+                            glib::idle_add_local_once(move || a.set_value(y));
+                        }
+                    }
                     w.toast(t("Settings restored"));
                 }
                 Some(Err(e)) => w.toast(&e),

@@ -101,6 +101,7 @@
 "Couldn't unlock with your fingerprint. Use your password.": "Ontgrendelen met je vingerafdruk lukte niet. Gebruik je wachtwoord.",
 "Couldn't write the backup to the folder": "De back-up kon niet in de map geschreven worden",
 "Couldn't write the file": "Het bestand kon niet geschreven worden",
+"AuthCtrl locked while you were choosing, so nothing was done. Choose again.": "AuthCtrl ging op slot terwijl je aan het kiezen was, dus er is niets gedaan. Kies opnieuw.",
 "Counter": "Teller",
 "Create": "Aanmaken",
 "Create the vault": "Kluis aanmaken",
