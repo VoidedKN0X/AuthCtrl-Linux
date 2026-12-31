@@ -4,6 +4,20 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2026-12-31)
+
+**Fixed: choosing a file no longer locks the vault.** With "Lock again: as soon as you leave", AuthCtrl could lock itself while its own file window was open, so a backup, a restore or an import was never done. This happened where the phone has no file window of its own for apps.
+
+**Fixed: when the vault locks while you are choosing,** the file you chose was dropped without a word. After unlocking, AuthCtrl now says that nothing was done and asks you to choose again. A settings file you were saving is still saved.
+
+**Fixed: Settings after a restore.** The page went on showing the old choices until it was opened again; now it shows the restored ones at once.
+
+**Security.** The time until the vault locks also counts while a file window is open.
+
+**Fixed: a rare crash.** AuthCtrl could, rarely, close by itself while a window to save a file closed.
+
+Checked on a PC with the phone's system and made-up accounts: 100 files saved or cancelled in a row with each kind of file window; an export, an import, a picture and a backup folder chosen with the vault locking in between; the time until it locks; every page in German and French on a screen of 360 points; the pages at rest. On a Fairphone 6: updated from the last version, a wrong and the right password, five starts. Not tried: a file window on the phone itself.
+
 ## v1.0.28 (2026-12-30)
 
 With large text, the grey hint in an empty field stays whole: its letters get smaller or its text is shorter; before, its end was cut off. The last line of the sheet for adding an account no longer stands on the edge of the screen. Escape works again right after a backup's codes come up behind its password question. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.27 with an account in it, the password changed, after a restart the old one is refused and the new one opens, and the search tried. On a PC with the phone's system: every page in German and French at twice the text size, and 100 starts. Not tried: turning the phone itself, a real finger.

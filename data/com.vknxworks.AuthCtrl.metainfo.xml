@@ -95,6 +95,16 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.29" date="2026-12-31">
+      <description>
+        <p>With "Lock again: as soon as you leave", AuthCtrl could lock itself while its own file window was open, so a backup, a restore or an import was never done. This happened where the phone has no file window of its own for apps.</p>
+        <p>The file you chose was dropped without a word. After unlocking, AuthCtrl now says that nothing was done and asks you to choose again. A settings file you were saving is still saved.</p>
+        <p>The page went on showing the old choices until it was opened again; now it shows the restored ones at once.</p>
+        <p>The time until the vault locks also counts while a file window is open.</p>
+        <p>AuthCtrl could, rarely, close by itself while a window to save a file closed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.29</url>
+    </release>
     <release version="1.0.28" date="2026-12-30">
       <description>
         <p>With large text, the grey hint in an empty field stays whole: its letters get smaller or its text is shorter; before, its end was cut off. The last line of the sheet for adding an account no longer stands on the edge of the screen. Escape works again right after a backup's codes come up behind its password question. Checked on a Fairphone 6 with made-up data and a test build of the same code: updated from 1.0.27 with an account in it, the password changed, after a restart the old one is refused and the new one opens, and the search tried. On a PC with the phone's system: every page in German and French at twice the text size, and 100 starts. Not tried: turning the phone itself, a real finger.</p>
