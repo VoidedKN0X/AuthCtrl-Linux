@@ -4,6 +4,12 @@ What changed in each release of AuthCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.AuthCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2027-01-02)
+
+**Improved:** With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.
+
+**Under the hood:** the libraries for the connection to the keyring are up to date.
+
 ## v1.0.29 (2026-12-31)
 
 **Fixed: choosing a file no longer locks the vault.** With "Lock again: as soon as you leave", AuthCtrl could lock itself while its own file window was open, so a backup, a restore or an import was never done. This happened where the phone has no file window of its own for apps.

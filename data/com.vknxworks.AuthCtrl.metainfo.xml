@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.30" date="2027-01-02">
+      <description>
+        <p>With the phone on its side and the keyboard open, a long title takes one line instead of two, and the field you type in stays in sight in a few more cases.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/AuthCtrl-Linux/releases/tag/v1.0.30</url>
+    </release>
     <release version="1.0.29" date="2026-12-31">
       <description>
         <p>With "Lock again: as soon as you leave", AuthCtrl could lock itself while its own file window was open, so a backup, a restore or an import was never done. This happened where the phone has no file window of its own for apps.</p>
